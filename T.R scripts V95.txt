@@ -139,7 +139,7 @@ local CONFIG_FILENAME = "TRScripts_Config_V100.json" local FALLBACK_FILES = {
 		CountdownBypass = false, AntiAFK = true, InstantPrompt = false, ESPEnabled = false,
 		FullbrightEnabled = false, NoFogEnabled = false, CameraOverrideMode = "Free / Unlocked", LockedTime = nil,
 		FpsBoosterEnabled = false, TelemetryHudEnabled = false, TelemetryHudLocked = false,
-		TelemetryHudWidth = 248, TelemetryHudHeight = 114, WaypointScope = "ThisGame", WaypointBeaconsEnabled = false, ToggleNotifsEnabled = true, RadialWheelEnabled = true, RadialWheelKeybind = "V", RadialWheelScale = 100, FocusPowerSaverEnabled = true, ZoomBinocularsEnabled = true, ZoomKeybind = "B", ZoomTargetFOV = 20, EmoteWalkEnabled = false, EmoteSpeed = 10, EmoteAutoReload = false, MacroScope = "ThisGame" }, Waypoints = {
+		TelemetryHudWidth = 248, TelemetryHudHeight = 114, WaypointScope = "ThisGame", WaypointBeaconsEnabled = false, ToggleNotifsEnabled = true, RadialWheelEnabled = true, RadialWheelKeybind = "V", RadialWheelScale = 100, FocusPowerSaverEnabled = true, GuiToggleKeybind = "X", EmergencyStopKeybind = "P", ZoomBinocularsEnabled = true, ZoomKeybind = "B", ZoomTargetFOV = 20, EmoteWalkEnabled = false, EmoteSpeed = 10, EmoteAutoReload = false, MacroScope = "ThisGame" }, Waypoints = {
 		{ Name = "Spawn Point", X = 0, Y = 50, Z = 0, Keybind = "None", PlaceId = 0 } }, RadarKeybinds = {}, RadarStickKeybinds = {}, KatanaSeqKeybinds = {},
 	ExecutorTabs = {
 		{ Name = "Script 1", Code = "print('T.R Scripts V95 Ready!')" } },
@@ -211,6 +211,8 @@ local function syncAllSystems() SaveConfig(false) end local function LoadConfig(
 				end end end)
 	if type(savedConfig.RadarStickKeybinds) ~= "table" then savedConfig.RadarStickKeybinds = {} end
 	if type(savedConfig.KatanaSeqKeybinds) ~= "table" then savedConfig.KatanaSeqKeybinds = {} end
+	if not savedConfig.Settings.GuiToggleKeybind then savedConfig.Settings.GuiToggleKeybind = "X" end
+	if not savedConfig.Settings.EmergencyStopKeybind then savedConfig.Settings.EmergencyStopKeybind = "P" end
 	if not savedConfig.Settings.FreecamKeybind then savedConfig.Settings.FreecamKeybind = "C" end
 	if not savedConfig.Settings.FreecamSpeed then savedConfig.Settings.FreecamSpeed = 60 end
 	if type(savedConfig.Settings.RadialWheelKeybind) ~= "string" or savedConfig.Settings.RadialWheelKeybind == "" then savedConfig.Settings.RadialWheelKeybind = "V" end
@@ -2147,7 +2149,7 @@ local function SetMenuVisible(state, onComplete, forceAnim) if isClosingPermanen
 		if not isMenuVisible or isClosingPermanently then return end
 		if ActiveTabName == "Player Radar" and genv._TR_RefreshRadar then pcall(genv._TR_RefreshRadar)
 		elseif ActiveTabName == "Target Fling" and genv._TR_RefreshFling then pcall(genv._TR_RefreshFling)
-		elseif ActiveTabName == "Aimbot & Visuals" then
+		elseif ActiveTabName == "Combat" then
 			if genv._TR_RefreshTargetAimbotList then pcall(genv._TR_RefreshTargetAimbotList) end
 			if FUI.ExcludeFrame and FUI.ExcludeFrame.Visible and FUI.RebuildExcludeList then pcall(FUI.RebuildExcludeList) end
 		elseif ActiveTabName == "Hacker Detector" and genv._TR_RefreshDetectorOrder then
@@ -2376,13 +2378,19 @@ do
 		walkAlpha = 0
 	end
 
+	local walkCachedChar, walkCachedHum = nil, nil
 	table.insert(Connections, RunService.RenderStepped:Connect(function(dt)
 		if Config.WalkFadeGuiEnabled == false or isClosingPermanently or not isMenuVisible or not MainFrame or not MainFrame.Visible then
 			if snapActive then FUI.ResetWalkFade() end
 			return
 		end
+		if FUI._IsWindowAnimating or FUI.IsWindowUnfocused then return end
 		local ch = player.Character
-		local hm = ch and ch:FindFirstChildOfClass("Humanoid")
+		if ch ~= walkCachedChar or (walkCachedHum and not walkCachedHum.Parent) then
+			walkCachedChar = ch
+			walkCachedHum = ch and ch:FindFirstChildOfClass("Humanoid") or nil
+		end
+		local hm = walkCachedHum
 		local walking = (hm ~= nil and hm.Health > 0 and hm.MoveDirection.Magnitude > 0.05)
 		local now = os.clock()
 		if walking then lastWalkTime = now end
@@ -4346,7 +4354,7 @@ FUI.RefreshSearchCardsVisuals = function(forceAll)
 			SyncSingleSearchCardVisual(cEntry, theme)
 		end
 	end
-	if (forceAll == true or ActiveTabName == "Favorite") and FUI.SyncFavoritesVisuals then
+	if (forceAll == true or ActiveTabName == "Favorites") and FUI.SyncFavoritesVisuals then
 		pcall(FUI.SyncFavoritesVisuals)
 	end
 end
@@ -4708,11 +4716,11 @@ FUI.SwitchToTab = function(tabName)
 		end
 	end
 	if tabName ~= "Avatar Changer" and genv._TR_StopAvatarHoverPreview then pcall(genv._TR_StopAvatarHoverPreview) end
-	if tabName == "Favorite" and FUI.SyncFavoritesVisuals then pcall(FUI.SyncFavoritesVisuals)
+	if tabName == "Favorites" and FUI.SyncFavoritesVisuals then pcall(FUI.SyncFavoritesVisuals)
 	elseif tabName == "Player Radar" and genv._TR_RefreshRadar then pcall(genv._TR_RefreshRadar)
 	elseif tabName == "Target Fling" and genv._TR_RefreshFling then pcall(genv._TR_RefreshFling)
-	elseif tabName == "Aimbot & Visuals" and genv._TR_RefreshTargetAimbotList then pcall(genv._TR_RefreshTargetAimbotList)
-	elseif tabName == "Script Executor" and FUI.SyncConsoleUI then pcall(FUI.SyncConsoleUI)
+	elseif tabName == "Combat" and genv._TR_RefreshTargetAimbotList then pcall(genv._TR_RefreshTargetAimbotList)
+	elseif tabName == "Executor" and FUI.SyncConsoleUI then pcall(FUI.SyncConsoleUI)
 	elseif tabName == "Emotes & Anims" and FUI.RefreshEmotesTab then pcall(FUI.RefreshEmotesTab)
 	elseif tabName == "Hacker Detector" and genv._TR_RefreshDetectorOrder then pcall(genv._TR_RefreshDetectorOrder) end
 end
@@ -4740,9 +4748,9 @@ local function CreateTab(tabName, iconText, order)
 	TabBtn.BackgroundTransparency = isFirst and 0.02 or 0.2
 	TabBtn.Font = Enum.Font.GothamBold TabBtn.TextSize = 12 TabBtn.ZIndex = 6
 	TabBtn.TextXAlignment = Enum.TextXAlignment.Left
-	if tabName == "Favorite" then
+	if tabName == "Favorites" then
 		TabBtn.RichText = true
-		TabBtn.Text = '    <font color="#FFD43B">★</font>  Favorite'
+		TabBtn.Text = '    <font color="#FFD43B">★</font>  Favorites'
 	else
 		TabBtn.Text = "    " .. iconText .. "  " .. tabName
 	end
@@ -5447,7 +5455,7 @@ local function CreateToggle(parent, labelText, initialValue, order, callback)
 	if FUI.RegisterSearchFunction then
 		FUI.RegisterSearchFunction({
 			Name = labelText,
-			TabName = (FUI.PageToTabName and FUI.PageToTabName[parent]) or "Themes & Status",
+			TabName = (FUI.PageToTabName and FUI.PageToTabName[parent]) or "Appearance & HUD",
 			GetState = function() return state end,
 			Toggle = function() SetState(not state, true) end
 		})
@@ -5520,19 +5528,21 @@ local function CreateSlider(parent, labelText, minVal, maxVal, initialVal, order
 			lastVal = clamped
 			FUI.SafeTween(Fill, FUI.TI.SliderSet, { Size = UDim2.fromScale((clamped - minVal) / (maxVal - minVal), 1) })
 			ValueLabel.Text = tostring(clamped) end } end
-local Tab1_Dashboard = CreateTab("Themes & Status", E.Chart, 1)
-local Tab0_Favorite  = CreateTab("Favorite", STAR_FILLED, 2)
-local Tab2_Waypoints = CreateTab("Waypoints & TP", E.Pin, 3)
-local Tab3_Radar     = CreateTab("Player Radar", E.Radar, 4)
-local Tab4_Items     = CreateTab("Items & Prompts", E.Gem, 5)
-local Tab5_Flight    = CreateTab("Flight & Movement", E.Rocket, 6)
-local Tab6_Instant   = CreateTab("Target Fling", E.Bolt, 7)
-local Tab7_Visuals   = CreateTab("Aimbot & Visuals", E.Target, 8)
-local Tab8_Executor  = CreateTab("Script Executor", E.Laptop, 9)
-local Tab9_Detector  = CreateTab("Hacker Detector", E.Search, 10)
-local Tab10_Avatar   = CreateTab("Avatar Changer", E.Crown, 11)
-local Tab12_Emotes   = CreateTab("Emotes & Anims", E.Sparkle, 12)
-FUI.Tab13_Macro = CreateTab("Macro Recorder", E.Play, 13)
+local Tab1_Dashboard = CreateTab("Appearance & HUD", "🎨", 1)
+local Tab0_Favorite  = CreateTab("Favorites", STAR_FILLED, 2)
+local Tab7_Visuals   = CreateTab("Combat", "🎯", 3)
+FUI.Tab_VisualsWorld = CreateTab("Visuals & World", "👁️", 4)
+local Tab5_Flight    = CreateTab("Movement", "🏃", 5)
+local Tab3_Radar     = CreateTab("Player Radar", "📡", 6)
+local Tab2_Waypoints = CreateTab("Teleport & Items", "📍", 7)
+local Tab4_Items     = Tab2_Waypoints
+local Tab6_Instant   = CreateTab("Target Fling", "⚡", 8)
+local Tab9_Detector  = CreateTab("Hacker Detector", "🛡️", 9)
+local Tab10_Avatar   = CreateTab("Avatar Changer", "👑", 10)
+local Tab12_Emotes   = CreateTab("Emotes & Anims", "✨", 11)
+FUI.Tab13_Macro      = CreateTab("Macros", "🤖", 12)
+FUI.Tab_Controls     = CreateTab("Controls & Keys", "⚙️", 13)
+local Tab8_Executor  = CreateTab("Executor", "💻", 14)
 
 do
 	local favHdr = CreateSectionHeader(Tab0_Favorite, 'Favorite Functions (Click <font color="#FFD43B">★</font> on any toggle across tabs to pin here)', 1)
@@ -5628,8 +5638,13 @@ local function SetupTab1()
 local RefreshMouseLockUI
 local function FindKeybindConflict(keyName, ignoreSlot)
 	if not keyName or keyName == "" or keyName == "None" then return nil end
-	if keyName == "X" and ignoreSlot ~= "MenuToggle" then
-		return "Toggle UI Menu [X]"
+	local curMenuKey = Config.GuiToggleKeybind or "X"
+	if ignoreSlot ~= "MenuToggle" and curMenuKey ~= "None" and curMenuKey == keyName then
+		return "GUI Minimize / Maximize [" .. tostring(curMenuKey) .. "]"
+	end
+	local curEmergKey = Config.EmergencyStopKeybind or "P"
+	if ignoreSlot ~= "EmergencyStop" and curEmergKey ~= "None" and curEmergKey == keyName then
+		return "Emergency Stop / Resume [" .. tostring(curEmergKey) .. "]"
 	end
 	if ignoreSlot ~= "MouseLock" and (Config.MouseLockKeybind or "M") == keyName then
 		return "Mouse Lock"
@@ -5724,7 +5739,7 @@ TryAssignUniqueKeybind = function(keyName, slotId, applyFn, refreshFn, btnObj)
 	SaveConfig(false)
 	return true
 end
-CreateSectionHeader(Tab1_Dashboard, "GUI Design Style (1. Default | 2. Liquid Glass | 3. Cyber-HUD | 4. Classic)", -5)
+CreateSectionHeader(Tab1_Dashboard, "Interface Style", -5)
 local DesignCard = CreateCard(Tab1_Dashboard, 0, -4)
 DesignCard.AutomaticSize = Enum.AutomaticSize.Y
 local DesignPad = Instance.new("UIPadding")
@@ -5783,7 +5798,7 @@ for idx, dOpt in ipairs(DesignOptions) do
 	end)
 end
 
-CreateSectionHeader(Tab1_Dashboard, "UI Theme Customizer (6 Themes | Shades Liquid Glass & Cyber-HUD)", -3)
+CreateSectionHeader(Tab1_Dashboard, "Color Theme", -3)
 local ThemeCard = CreateCard(Tab1_Dashboard, 0, -2)
 ThemeCard.AutomaticSize = Enum.AutomaticSize.Y
 local ThemePad = Instance.new("UIPadding")
@@ -5808,7 +5823,7 @@ for idx, themeName in ipairs(ThemeOrder) do
 	TBtn.MouseButton1Click:Connect(function() ApplyTheme(themeName) end)
 end
 RefreshDesignButtons()
-CreateSectionHeader(Tab1_Dashboard, "UI Open & Close Animation (3 Styles)", -1)
+CreateSectionHeader(Tab1_Dashboard, "Window Animation", -1)
 local AnimCard = CreateCard(Tab1_Dashboard, 0, 0)
 AnimCard.AutomaticSize = Enum.AutomaticSize.Y
 local AnimPad = Instance.new("UIPadding")
@@ -5851,7 +5866,7 @@ for idx, animOpt in ipairs(AnimOptions) do
 	end)
 end
 RefreshAnimButtons()
-CreateSectionHeader(Tab1_Dashboard, "GUI Performance Mode (FPS vs Visual Priority)", 1)
+CreateSectionHeader(Tab1_Dashboard, "Interface Performance", 1)
 local GuiPerfCard = CreateCard(Tab1_Dashboard, 0, 2)
 GuiPerfCard.AutomaticSize = Enum.AutomaticSize.Y
 local GuiPerfPad = Instance.new("UIPadding")
@@ -5927,16 +5942,232 @@ for idx, pOpt in ipairs(GuiPerfOptions) do
 end
 RefreshGuiPerfButtons()
 if FUI.RegisterSearchFunction then
-	FUI.RegisterSearchFunction("GUI Performance Mode (Max FPS / Balanced / Ultra)", "Themes & Status", GuiPerfCard, nil, nil, "fps eco efficient balanced ultra gui priority blur animations performance")
+	FUI.RegisterSearchFunction("Interface Performance Mode", "Appearance & HUD", GuiPerfCard, nil, nil, "fps eco efficient balanced ultra gui priority blur animations performance")
 end
-CreateSectionHeader(Tab1_Dashboard, "Live Performance & Mouse Lock (Shift Lock) Controls", 7)
+CreateSectionHeader(FUI.Tab_Controls, "Emergency Stop & Menu Key", 1)
+do
+	local EmergencyCard = CreateCard(FUI.Tab_Controls, 118, 2)
+
+	local emergToggleBtn = MakeButton(EmergencyCard, UDim2.new(1, -118, 0, 32), UDim2.fromOffset(10, 8), "EMERGENCY STOP (PAUSE ALL)", "AccentDark", 11)
+	emergToggleBtn.BackgroundColor3 = Color3.fromRGB(195, 38, 56)
+	local emergKeyBtn = MakeButton(EmergencyCard, UDim2.fromOffset(92, 32), UDim2.new(1, -102, 0, 8), "Key: [" .. tostring(Config.EmergencyStopKeybind or "P") .. "]", "PanelBg", 10)
+
+	local emergStatusLbl = MakeLabel(EmergencyCard, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 44), "Status: Running Normally (Press Key or Click to Pause Everything)", Enum.Font.GothamSemibold, 10, "TextSecondary", Enum.TextXAlignment.Left)
+	emergStatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+	MakeLabel(EmergencyCard, UDim2.new(0.46, -12, 0, 30), UDim2.fromOffset(10, 76), "GUI Minimize / Maximize Key:", Enum.Font.GothamSemibold, 11, "TextPrimary", Enum.TextXAlignment.Left)
+	local guiToggleKeyBtn = MakeButton(EmergencyCard, UDim2.new(0.30, -6, 0, 30), UDim2.new(0.46, 2, 0, 76), "[" .. tostring(Config.GuiToggleKeybind or "X") .. "]", "PanelBg", 11)
+	local guiToggleResetBtn = MakeButton(EmergencyCard, UDim2.new(0.24, -12, 0, 30), UDim2.new(0.76, 2, 0, 76), "Reset [X]", "AccentDark", 10)
+
+	FUI._EmergencyPaused = false
+	FUI._EmergencyPausing = false
+	FUI._EmergencySnapshot = nil
+
+	local function refreshEmergencyAndGuiKeyUI()
+		local ek = tostring(Config.EmergencyStopKeybind or "P")
+		local gk = tostring(Config.GuiToggleKeybind or "X")
+		emergKeyBtn.Text = "Key: [" .. ek .. "]"
+		guiToggleKeyBtn.Text = "[" .. gk .. "]"
+		if FUI._EmergencyPaused then
+			emergToggleBtn.Text = "RESUME ALL (FROM STOPPED)"
+			emergToggleBtn.BackgroundColor3 = Color3.fromRGB(36, 178, 96)
+			local cnt = (FUI._EmergencySnapshot and FUI._EmergencySnapshot.PausedCount) or 0
+			emergStatusLbl.Text = string.format("PAUSED (%d active system%s frozen) — Press [%s] or Click RESUME", cnt, cnt == 1 and "" or "s", ek)
+			emergStatusLbl.TextColor3 = Color3.fromRGB(255, 196, 68)
+		else
+			emergToggleBtn.Text = "EMERGENCY STOP (PAUSE ALL)"
+			emergToggleBtn.BackgroundColor3 = Color3.fromRGB(195, 38, 56)
+			emergStatusLbl.Text = "Status: Running Normally (Press [" .. ek .. "] or Click to Pause Everything)"
+			emergStatusLbl.TextColor3 = GetTheme().TextSecondary
+		end
+	end
+	FUI.RefreshEmergencyAndGuiKeyUI = refreshEmergencyAndGuiKeyUI
+	table.insert(ThemeObjects.CustomCallbacks, refreshEmergencyAndGuiKeyUI)
+
+	FUI.ToggleEmergencyStop = function()
+		if isClosingPermanently then return end
+		if not FUI._EmergencyPaused then
+			-- PAUSE EVERYTHING & SNAPSHOT EXACT STATE
+			FUI._EmergencyPausing = true
+			local snap = { PausedCount = 0 }
+
+			if FUI.EmergencyPauseStickAndSeq then
+				local ok, stickSnap = pcall(FUI.EmergencyPauseStickAndSeq)
+				if ok and stickSnap then
+					snap.StickAndSeq = stickSnap
+					if stickSnap.HadStick or stickSnap.HadSeq then snap.PausedCount = snap.PausedCount + 1 end
+				end
+			end
+			if FUI.StopKatanaTpAction then
+				pcall(FUI.StopKatanaTpAction, "Emergency Pause")
+			end
+			if FUI.EmergencyPauseAimbot then
+				local ok, aimSnap = pcall(FUI.EmergencyPauseAimbot)
+				if ok and aimSnap then
+					snap.Aimbot = aimSnap
+					if aimSnap.WasAnyActive then snap.PausedCount = snap.PausedCount + 1 end
+				end
+			end
+			if FUI.EmergencyPauseFlightAndFreecam then
+				local ok, moveSnap = pcall(FUI.EmergencyPauseFlightAndFreecam)
+				if ok and moveSnap then
+					snap.Move = moveSnap
+					if moveSnap.WasFlying or moveSnap.WasFreecam then snap.PausedCount = snap.PausedCount + 1 end
+				end
+			end
+			if FUI.EmergencyPauseFling then
+				local ok, flingSnap = pcall(FUI.EmergencyPauseFling)
+				if ok and flingSnap then
+					snap.Fling = flingSnap
+					if flingSnap.WasFling then snap.PausedCount = snap.PausedCount + 1 end
+				end
+			end
+			if SpectatingTarget and SetSpectateTarget then
+				snap.SpectateTarget = SpectatingTarget
+				snap.PausedCount = snap.PausedCount + 1
+				pcall(SetSpectateTarget, nil)
+			end
+			if FUI.StopMacroPlayback then pcall(FUI.StopMacroPlayback) end
+			if FUI.StopWaypointAutomation then pcall(FUI.StopWaypointAutomation) end
+
+			snap.Flags = {
+				MasterUtilityEnabled = Config.MasterUtilityEnabled == true,
+				NoclipEnabled = Config.NoclipEnabled == true,
+				SpiderClimb = Config.SpiderClimb == true,
+				InfiniteJump = Config.InfiniteJump == true,
+				ItemMagnetEnabled = Config.ItemMagnetEnabled == true,
+				AntiKatanaEnabled = Config.AntiKatanaEnabled ~= false,
+				TargetAimKatanaHeadStick = Config.TargetAimKatanaHeadStick == true,
+			}
+			for k, wasOn in pairs(snap.Flags) do
+				if wasOn and k ~= "AntiKatanaEnabled" then snap.PausedCount = snap.PausedCount + 1 end
+			end
+			Config.MasterUtilityEnabled = false
+			Config.NoclipEnabled = false
+			Config.SpiderClimb = false
+			Config.InfiniteJump = false
+			Config.ItemMagnetEnabled = false
+			Config.AntiKatanaEnabled = false
+			Config.TargetAimKatanaHeadStick = false
+
+			local myChar = GetCharacterFromPlayer(player)
+			local myRoot = GetRootPart(myChar)
+			if myRoot then
+				myRoot.AssemblyLinearVelocity = Vector3.zero
+				myRoot.AssemblyAngularVelocity = Vector3.zero
+			end
+
+			FUI._EmergencySnapshot = snap
+			FUI._EmergencyPausing = false
+			FUI._EmergencyPaused = true
+			refreshEmergencyAndGuiKeyUI()
+			if NotifyFeatureToggle then NotifyFeatureToggle("EMERGENCY STOP (ALL PAUSED)", true) end
+		else
+			-- RESUME EVERYTHING FROM WHERE IT STOPPED
+			local snap = FUI._EmergencySnapshot
+			FUI._EmergencyPaused = false
+			FUI._EmergencySnapshot = nil
+
+			if snap then
+				if snap.Flags then
+					Config.MasterUtilityEnabled = snap.Flags.MasterUtilityEnabled
+					Config.NoclipEnabled = snap.Flags.NoclipEnabled
+					Config.SpiderClimb = snap.Flags.SpiderClimb
+					Config.InfiniteJump = snap.Flags.InfiniteJump
+					Config.ItemMagnetEnabled = snap.Flags.ItemMagnetEnabled
+					Config.AntiKatanaEnabled = snap.Flags.AntiKatanaEnabled
+					Config.TargetAimKatanaHeadStick = snap.Flags.TargetAimKatanaHeadStick
+				end
+				if snap.Move and FUI.EmergencyResumeFlightAndFreecam then
+					pcall(FUI.EmergencyResumeFlightAndFreecam, snap.Move)
+				end
+				if snap.SpectateTarget and snap.SpectateTarget.Parent and SetSpectateTarget then
+					pcall(SetSpectateTarget, snap.SpectateTarget)
+				end
+				if snap.Fling and FUI.EmergencyResumeFling then
+					pcall(FUI.EmergencyResumeFling, snap.Fling)
+				end
+				if snap.Aimbot and FUI.EmergencyResumeAimbot then
+					pcall(FUI.EmergencyResumeAimbot, snap.Aimbot)
+				end
+				if snap.StickAndSeq and FUI.EmergencyResumeStickAndSeq then
+					pcall(FUI.EmergencyResumeStickAndSeq, snap.StickAndSeq)
+				end
+			end
+
+			refreshEmergencyAndGuiKeyUI()
+			if NotifyFeatureToggle then NotifyFeatureToggle("EMERGENCY RESUME (CONTINUED)", true) end
+		end
+	end
+
+	emergToggleBtn.MouseButton1Click:Connect(function()
+		pcall(FUI.ToggleEmergencyStop)
+	end)
+
+	emergKeyBtn.MouseButton1Click:Connect(function()
+		emergKeyBtn.Text = "[Key]"
+		ActiveKeybindCaptureCallback = function(keyName)
+			TryAssignUniqueKeybind(keyName, "EmergencyStop", function(val)
+				Config.EmergencyStopKeybind = val
+				savedConfig.Settings.EmergencyStopKeybind = val
+			end, function()
+				refreshEmergencyAndGuiKeyUI()
+				if FUI.RefreshMasterKeybindPanel then pcall(FUI.RefreshMasterKeybindPanel) end
+			end, emergKeyBtn)
+		end
+	end)
+	emergKeyBtn.MouseButton2Click:Connect(function()
+		Config.EmergencyStopKeybind = "None"
+		savedConfig.Settings.EmergencyStopKeybind = "None"
+		ActiveKeybindCaptureCallback = nil
+		refreshEmergencyAndGuiKeyUI()
+		if FUI.RefreshMasterKeybindPanel then pcall(FUI.RefreshMasterKeybindPanel) end
+		SaveConfig(false)
+	end)
+
+	guiToggleKeyBtn.MouseButton1Click:Connect(function()
+		guiToggleKeyBtn.Text = "[Key]"
+		ActiveKeybindCaptureCallback = function(keyName)
+			TryAssignUniqueKeybind(keyName, "MenuToggle", function(val)
+				Config.GuiToggleKeybind = val
+				savedConfig.Settings.GuiToggleKeybind = val
+			end, function()
+				refreshEmergencyAndGuiKeyUI()
+				if FUI.RefreshMasterKeybindPanel then pcall(FUI.RefreshMasterKeybindPanel) end
+			end, guiToggleKeyBtn)
+		end
+	end)
+	guiToggleKeyBtn.MouseButton2Click:Connect(function()
+		Config.GuiToggleKeybind = "X"
+		savedConfig.Settings.GuiToggleKeybind = "X"
+		ActiveKeybindCaptureCallback = nil
+		refreshEmergencyAndGuiKeyUI()
+		if FUI.RefreshMasterKeybindPanel then pcall(FUI.RefreshMasterKeybindPanel) end
+		SaveConfig(false)
+	end)
+	guiToggleResetBtn.MouseButton1Click:Connect(function()
+		Config.GuiToggleKeybind = "X"
+		savedConfig.Settings.GuiToggleKeybind = "X"
+		ActiveKeybindCaptureCallback = nil
+		refreshEmergencyAndGuiKeyUI()
+		if FUI.RefreshMasterKeybindPanel then pcall(FUI.RefreshMasterKeybindPanel) end
+		SaveConfig(false)
+	end)
+
+	if FUI.RegisterSearchFunction then
+		FUI.RegisterSearchFunction("Emergency Stop & Menu Key", "Controls & Keys", EmergencyCard, nil, nil, "emergency stop pause resume freeze unstick gui minimize maximize keybind shortcut x")
+	end
+	refreshEmergencyAndGuiKeyUI()
+end
+CreateSectionHeader(Tab1_Dashboard, "System Status & Floating Hub", 7)
 local PerfCard = CreateCard(Tab1_Dashboard, 46, 8) PerfLabel = Instance.new("TextLabel")
 PerfLabel.Size = UDim2.new(1, -24, 1, 0) PerfLabel.Position = UDim2.fromOffset(12, 0)
 PerfLabel.BackgroundTransparency = 1 PerfLabel.Font = Enum.Font.GothamSemibold PerfLabel.TextSize = 13
 PerfLabel.TextXAlignment = Enum.TextXAlignment.Left
 PerfLabel.Text = "FPS: --  |  Ping: -- ms  |  Mouse Lock [M]: OFF" PerfLabel.Parent = PerfCard
 RegisterThemeObject(PerfLabel, "TextColor3", "TextPrimary") CursorUnlockedOverride = false
-local MouseLockCard = CreateCard(Tab1_Dashboard, 94, 9)
+CreateSectionHeader(FUI.Tab_Controls, "Mouse Lock (Shift Lock)", 3)
+local MouseLockCard = CreateCard(FUI.Tab_Controls, 94, 4)
 FUI.CreateFavoriteStarButton(MouseLockCard, "Mouse Lock / Shift Lock [M]", UDim2.new(1, -30, 0, 13), UDim2.fromOffset(24, 24))
 local mouseLockToggleBtn = Instance.new("TextButton", MouseLockCard)
 mouseLockToggleBtn.Size = UDim2.new(0.5, -14, 0, 34)
@@ -5969,7 +6200,7 @@ RefreshMouseLockUI = function() local k = Config.MouseLockKeybind or "None"
 if FUI.RegisterSearchFunction then
 	FUI.RegisterSearchFunction({
 		Name = "Mouse Lock / Shift Lock [M]",
-		TabName = "Themes & Status",
+		TabName = "Appearance & HUD",
 		Keywords = "mouse lock shift lock cursor center m",
 		Priority = 10,
 		GetState = function() return CursorUnlockedOverride == true end,
@@ -5977,7 +6208,7 @@ if FUI.RegisterSearchFunction then
 	})
 	FUI.RegisterSearchFunction({
 		Name = "GUI Design: 2. Apple Liquid Glass",
-		TabName = "Themes & Status",
+		TabName = "Appearance & HUD",
 		Keywords = "gui design apple liquid glass transparent crystal",
 		Priority = 11,
 		GetState = function() return (Config.GuiDesign == "LiquidGlass") end,
@@ -5988,7 +6219,7 @@ if FUI.RegisterSearchFunction then
 	})
 	FUI.RegisterSearchFunction({
 		Name = "GUI Design: 3. Neon Cyber-HUD",
-		TabName = "Themes & Status",
+		TabName = "Appearance & HUD",
 		Keywords = "gui design neon cyber hud cyberpunk laser",
 		Priority = 12,
 		GetState = function() return (Config.GuiDesign == "CyberHud") end,
@@ -5999,7 +6230,7 @@ if FUI.RegisterSearchFunction then
 	})
 	FUI.RegisterSearchFunction({
 		Name = "GUI Design: 4. Classic",
-		TabName = "Themes & Status",
+		TabName = "Appearance & HUD",
 		Keywords = "gui design classic retro flat boxy slate desktop",
 		Priority = 12,
 		GetState = function() return (Config.GuiDesign == "Classic") end,
@@ -6010,7 +6241,7 @@ if FUI.RegisterSearchFunction then
 	})
 	FUI.RegisterSearchFunction({
 		Name = "Floating Icon Position Lock (Lock/Unlock Drag)",
-		TabName = "Themes & Status",
+		TabName = "Appearance & HUD",
 		Keywords = "floating icon pill lock unlock position drag",
 		Priority = 13,
 		GetState = function() return isFloatingPillLocked == true end,
@@ -6039,7 +6270,7 @@ end) mouseLockKeyAssignBtn.MouseButton1Click:Connect(function()
 mouseLockKeyDeleteBtn.MouseButton1Click:Connect(function() Config.MouseLockKeybind = "None"
 	ActiveKeybindCaptureCallback = nil RefreshMouseLockUI() SaveConfig(false) end) RefreshMouseLockUI()
 local FloatPillToggleCtrl
-FloatPillToggleCtrl = CreateToggle(Tab1_Dashboard, "Floating Hub Pill Icon (Mobile: Always ON | PC: Toggle)", isMobileDevice or (Config.FloatingIconEnabled ~= false), 10, function(state)
+FloatPillToggleCtrl = CreateToggle(Tab1_Dashboard, "Floating Hub Button", isMobileDevice or (Config.FloatingIconEnabled ~= false), 10, function(state)
 	if isMobileDevice then
 		Config.FloatingIconEnabled = true
 		savedConfig.Settings.FloatingIconEnabled = true
@@ -6104,10 +6335,10 @@ if isMobileDevice then
 	end
 	RefreshMobStyleBtns()
 end
-CreateSectionHeader(Tab1_Dashboard, "Protection & Physics Stabilizers", 12)
-CreateToggle(Tab1_Dashboard, "Anti-AFK Protection (VirtualUser Idle Bypass)", Config.AntiAFK, 13, function(state)
+CreateSectionHeader(Tab5_Flight, "Protections & Stabilizers", 18)
+CreateToggle(Tab5_Flight, "Anti-AFK Protection", Config.AntiAFK, 19, function(state)
 	Config.AntiAFK = state SaveConfig(false) end)
-CreateToggle(Tab1_Dashboard, "Super Anti-Fling Shield (No-Collide Players + Velocity Lock)", Config.AntiFlingEnabled ~= false, 14, function(state)
+CreateToggle(Tab5_Flight, "Anti-Fling Shield", Config.AntiFlingEnabled ~= false, 20, function(state)
 	Config.AntiFlingEnabled = state if not state then lastSafeAntiFlingCF = nil pcall(function()
 			for _, plr in ipairs(Players:GetPlayers()) do if plr ~= player and plr.Character then
 					for _, part in ipairs(plr.Character:GetDescendants()) do
@@ -6115,7 +6346,7 @@ CreateToggle(Tab1_Dashboard, "Super Anti-Fling Shield (No-Collide Players + Velo
 							part.CanCollide = true end end end end end) end SaveConfig(false) end)
 genv.TR_AntiCheatActive = (Config.AntiCheatBypass ~= false) local function DisableAntiCheatSignals(char)
 end
-CreateToggle(Tab1_Dashboard, "Undetected Anti-Cheat Bypass (Fly, Speed, Jump & Teleport)", Config.AntiCheatBypass ~= false, 15, function(state)
+CreateToggle(Tab5_Flight, "Movement Anti-Cheat Bypass", Config.AntiCheatBypass ~= false, 21, function(state)
 	Config.AntiCheatBypass = state genv.TR_AntiCheatActive = state
 	if state then DisableAntiCheatSignals(player.Character) end SaveConfig(false) end)
 if Config.AntiCheatBypass ~= false then DisableAntiCheatSignals(player.Character) end
@@ -6129,7 +6360,7 @@ table.insert(Connections, player.Idled:Connect(function() if Config.AntiAFK then
 	if FUI.UpdateSessionUptimeLabel then FUI.UpdateSessionUptimeLabel() end
 end) end end))
 
-CreateSectionHeader(Tab1_Dashboard, "Performance Booster & Floating Telemetry HUD", 16)
+CreateSectionHeader(Tab1_Dashboard, "Performance & HUD", 16)
 do
 	local fpsOrigLighting = nil
 	local fpsOrigTerrain = nil
@@ -6263,7 +6494,7 @@ do
 		table.clear(fpsOrigParts)
 	end
 
-	CreateToggle(Tab1_Dashboard, "FPS Booster & Potato Mode (Lowers Textures/Particles/Shadows)", Config.FpsBoosterEnabled == true, 17, function(state)
+	CreateToggle(Tab1_Dashboard, "FPS Booster (Low Graphics)", Config.FpsBoosterEnabled == true, 17, function(state)
 		Config.FpsBoosterEnabled = state
 		savedConfig.Settings.FpsBoosterEnabled = state
 		if state then FUI.ApplyFpsBooster() else FUI.RestoreFpsBooster() end
@@ -6663,7 +6894,7 @@ do
 		NotifyFeatureToggle("Floating Telemetry HUD", false)
 	end)
 
-	hudToggleCtrl = CreateToggle(Tab1_Dashboard, "Floating Mini Telemetry HUD (FPS, Ping, XYZ & Badges | Drag/Resize/Lock)", Config.TelemetryHudEnabled == true, 18, function(state)
+	hudToggleCtrl = CreateToggle(Tab1_Dashboard, "Floating Telemetry HUD", Config.TelemetryHudEnabled == true, 18, function(state)
 		Config.TelemetryHudEnabled = state
 		savedConfig.Settings.TelemetryHudEnabled = state
 		local showHud = state and not isClosingPermanently
@@ -6674,13 +6905,13 @@ do
 		end
 		SaveConfig(false)
 	end)
-	CreateToggle(Tab1_Dashboard, "Toggle Feature Notifications (Animated Toast Alerts)", Config.ToggleNotifsEnabled ~= false, 19, function(state)
+	CreateToggle(Tab1_Dashboard, "Feature Toast Notifications", Config.ToggleNotifsEnabled ~= false, 19, function(state)
 		Config.ToggleNotifsEnabled = state
 		savedConfig.Settings.ToggleNotifsEnabled = state
 		if not state and FUI.ClearAllNotifications then pcall(FUI.ClearAllNotifications) end
 		SaveConfig(false)
 	end)
-	CreateToggle(Tab1_Dashboard, "Fade GUI When Walking (Auto-Transparent While Moving)", Config.WalkFadeGuiEnabled ~= false, 20, function(state)
+	CreateToggle(Tab1_Dashboard, "Fade Interface While Walking", Config.WalkFadeGuiEnabled ~= false, 20, function(state)
 		Config.WalkFadeGuiEnabled = state
 		savedConfig.Settings.WalkFadeGuiEnabled = state
 		if not state and FUI.ResetWalkFade then pcall(FUI.ResetWalkFade) end
@@ -6749,17 +6980,17 @@ do
 	FUI.ApplyTelemetryHudStyle()
 end
 
-CreateSectionHeader(Tab1_Dashboard, "Master Keybind Overview Panel (Edit, Delete or Reset All Shortcuts)", 21)
+CreateSectionHeader(FUI.Tab_Controls, "Master Keybind Manager", 9)
 do
 	local kbExpanded = false
-	local KeybindCard = CreateCard(Tab1_Dashboard, 44, 22)
+	local KeybindCard = CreateCard(FUI.Tab_Controls, 44, 10)
 	KeybindCard.ClipsDescendants = true
 
 	local kbHeaderBtn = MakeButton(KeybindCard, UDim2.new(0.68, -14, 0, 28), UDim2.fromOffset(10, 8), E.Bolt .. " Master Keybinds Overview [Expand]", "PanelBg", 11)
 	local kbResetAllBtn = MakeButton(KeybindCard, UDim2.new(0.32, -10, 0, 28), UDim2.new(0.68, 2, 0, 8), E.Refresh .. " Reset Defaults", "AccentDark", 11)
 
 	local kbListHolder = Instance.new("Frame", KeybindCard)
-	kbListHolder.Size = UDim2.new(1, -20, 0, 318)
+	kbListHolder.Size = UDim2.new(1, -20, 0, 388)
 	kbListHolder.Position = UDim2.fromOffset(10, 44)
 	kbListHolder.BackgroundTransparency = 1
 	kbListHolder.Visible = false
@@ -6768,6 +6999,8 @@ do
 	kbLayout.SortOrder = Enum.SortOrder.LayoutOrder
 
 	local keybindSpecs = {
+		{ Label = "GUI Minimize / Maximize", Slot = "MenuToggle", Key = "GuiToggleKeybind", Default = "X" },
+		{ Label = "Emergency Stop / Resume All", Slot = "EmergencyStop", Key = "EmergencyStopKeybind", Default = "P" },
 		{ Label = "Mouse Lock / Shift Lock", Slot = "MouseLock", Key = "MouseLockKeybind", Default = "M" },
 		{ Label = "Flight Toggle", Slot = "Flight", Key = "FlyKeybind", Default = "E" },
 		{ Label = "Freecam Explorer", Slot = "Freecam", Key = "FreecamKeybind", Default = "C" },
@@ -6797,6 +7030,7 @@ do
 		if FUI.RefreshAimbotUI then pcall(FUI.RefreshAimbotUI) end
 		if FUI.RefreshRadialKeyUI then pcall(FUI.RefreshRadialKeyUI) end
 		if FUI.RefreshZoomKeyUI then pcall(FUI.RefreshZoomKeyUI) end
+		if FUI.RefreshEmergencyAndGuiKeyUI then pcall(FUI.RefreshEmergencyAndGuiKeyUI) end
 	end
 
 	for idx, spec in ipairs(keybindSpecs) do
@@ -6840,7 +7074,7 @@ do
 		end)
 	end
 
-	local fixedInfo = MakeLabel(kbListHolder, UDim2.new(1, 0, 0, 20), nil, "Fixed Shortcuts: [X] Toggle Hub  |  [F4] Hacker Detector  |  [Del] Unbind", Enum.Font.Gotham, 10, "TextSecondary", Enum.TextXAlignment.Center)
+	local fixedInfo = MakeLabel(kbListHolder, UDim2.new(1, 0, 0, 20), nil, "Fixed Shortcuts: [F4] Hacker Detector  |  [N] Unstick  |  [Del] Unbind", Enum.Font.Gotham, 10, "TextSecondary", Enum.TextXAlignment.Center)
 	fixedInfo.LayoutOrder = 99
 
 	kbHeaderBtn.MouseButton1Click:Connect(function()
@@ -6848,7 +7082,7 @@ do
 		kbHeaderBtn.Text = E.Bolt .. " Master Keybinds Overview [" .. (kbExpanded and "Collapse" or "Expand") .. "]"
 		kbListHolder.Visible = kbExpanded
 		FUI.SafeTween(KeybindCard, FUI.TI.TabPage, {
-			Size = kbExpanded and UDim2.new(1, 0, 0, 368) or UDim2.new(1, 0, 0, 44)
+			Size = kbExpanded and UDim2.new(1, 0, 0, 438) or UDim2.new(1, 0, 0, 44)
 		})
 		if kbExpanded then RefreshMasterKeybindPanel() end
 	end)
@@ -6865,7 +7099,7 @@ do
 	end)
 end
 
-CreateSectionHeader(Tab1_Dashboard, "Radial Quick-Action Wheel (Click ○ on Any Function or Saved Avatar)", 23)
+CreateSectionHeader(FUI.Tab_Controls, "Radial Quick-Action Wheel", 5)
 do
 	local GuiService = game:GetService("GuiService")
 	local function GetRadialTargetScale()
@@ -6884,17 +7118,17 @@ do
 		end
 		SaveConfig(false)
 	end
-	CreateToggle(Tab1_Dashboard, "Radial Quick-Action Wheel (Hold Key Around Cursor)", Config.RadialWheelEnabled ~= false, 24, function(state)
+	CreateToggle(FUI.Tab_Controls, "Enable Radial Wheel", Config.RadialWheelEnabled ~= false, 6, function(state)
 		Config.RadialWheelEnabled = state
 		savedConfig.Settings.RadialWheelEnabled = state
 		if not state and FUI.CloseRadialWheel then pcall(FUI.CloseRadialWheel, false) end
 		SaveConfig(false)
 	end)
-	radialSizeSlider = CreateSlider(Tab1_Dashboard, "Radial Wheel Size (% | Small - Big)", 35, 200, math.clamp(tonumber(Config.RadialWheelScale) or 100, 35, 200), 25, function(val)
+	radialSizeSlider = CreateSlider(FUI.Tab_Controls, "Radial Wheel Size (%)", 35, 200, math.clamp(tonumber(Config.RadialWheelScale) or 100, 35, 200), 7, function(val)
 		applyRadialSizePct(val, true)
 	end)
 
-	local RadialKeyCard = CreateCard(Tab1_Dashboard, 44, 26)
+	local RadialKeyCard = CreateCard(FUI.Tab_Controls, 44, 8)
 	local rkLbl = MakeLabel(RadialKeyCard, UDim2.new(0.46, -10, 1, 0), UDim2.fromOffset(14, 0), "Radial Wheel Hold Key:", Enum.Font.GothamSemibold, 12, "TextPrimary", Enum.TextXAlignment.Left)
 	rkLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	local rkBindBtn = MakeButton(RadialKeyCard, UDim2.new(0.32, -8, 0, 28), UDim2.new(0.46, 2, 0.5, -14), "Hold: [" .. tostring(Config.RadialWheelKeybind or "V") .. "]", "PanelBg", 11)
@@ -7384,7 +7618,7 @@ do
 	ApplyRadialTheme(GetTheme())
 end
 
-CreateSectionHeader(Tab1_Dashboard, "Smart Anti-AFK, Session Uptime & Window-Focus Power Saver", 27)
+CreateSectionHeader(Tab1_Dashboard, "Session Uptime & Power Saver", 27)
 do
 	local UptimeCard = CreateCard(Tab1_Dashboard, 44, 28)
 	local uptimeLbl = MakeLabel(UptimeCard, UDim2.new(1, -24, 1, 0), UDim2.fromOffset(12, 0), "Uptime: 00:00:00  |  AFK Saves: 0  |  Focus: ACTIVE", Enum.Font.GothamBold, 11, "Accent", Enum.TextXAlignment.Center)
@@ -7458,7 +7692,7 @@ do
 		FUI.UpdateSessionUptimeLabel()
 	end
 
-	CreateToggle(Tab1_Dashboard, "Window-Focus Power Saver (Pause 3D & UI Load When Alt-Tabbed)", Config.FocusPowerSaverEnabled ~= false, 29, function(state)
+	CreateToggle(Tab1_Dashboard, "Background Power Saver", Config.FocusPowerSaverEnabled ~= false, 29, function(state)
 		Config.FocusPowerSaverEnabled = state
 		savedConfig.Settings.FocusPowerSaverEnabled = state
 		if not state then FUI.SetWindowPowerSaverState(false) end
@@ -7586,7 +7820,7 @@ local function ParseCoordinateString(str) if type(str) ~= "string" then return n
 		DirectTpBtn.Text = E.Close .. " Invalid"
 		task.delay(1.0, function() if DirectTpBtn and DirectTpBtn.Parent then DirectTpBtn.Text = E.Bolt .. " Teleport" end end)
 	end end)
-CreateSectionHeader(Tab2_Waypoints, "Per-Game Folders (PlaceId: " .. tostring(game.PlaceId) .. ") & JSON Import / Export", 3)
+CreateSectionHeader(Tab2_Waypoints, "Saved Waypoints (PlaceId: " .. tostring(game.PlaceId) .. ")", 3)
 local wpScope = (Config.WaypointScope == "AllGames") and "AllGames" or "ThisGame"
 local WpToolsCard = CreateCard(Tab2_Waypoints, 48, 4)
 WpToolsCard.ClipsDescendants = true
@@ -7749,7 +7983,7 @@ table.insert(Connections, RunService.Heartbeat:Connect(function()
 		end
 	end
 end))
-CreateToggle(Tab2_Waypoints, "3D Waypoint Beacons & Live Distance Labels (In-World Beams)", Config.WaypointBeaconsEnabled == true, 5, function(state)
+CreateToggle(Tab2_Waypoints, "3D Waypoint Beacons", Config.WaypointBeaconsEnabled == true, 5, function(state)
 	Config.WaypointBeaconsEnabled = state
 	savedConfig.Settings.WaypointBeaconsEnabled = state
 	RebuildWaypointBeacons()
@@ -8169,7 +8403,7 @@ IsStickingToPlayer = function()
 	return StickTarget ~= nil and StickTarget.Parent ~= nil
 end
 
-CreateSectionHeader(Tab3_Radar, "Stick & Orbit Player (10,000+ s/s Lock | Head, Back, Bottom & Orbit Strafe)", 1)
+CreateSectionHeader(Tab3_Radar, "Stick & Orbit Controls", 1)
 local StickCtrlCard = CreateCard(Tab3_Radar, 0, 2)
 StickCtrlCard.AutomaticSize = Enum.AutomaticSize.Y
 local StickPad = Instance.new("UIPadding")
@@ -8417,15 +8651,17 @@ SetStickTarget = function(targetPlr)
 			if not Config.NoclipEnabled and FUI.RestoreCharacterCollision then
 				pcall(FUI.RestoreCharacterCollision, myChar)
 			end
-			if wasKatanaAutoStick and Config.KatanaReturnOriginEnabled ~= false and FUI.ReturnToKatanaOrigin then
-				pcall(FUI.ReturnToKatanaOrigin, not isSeqRunning)
-			elseif not isSeqRunning then
-				FUI._KatanaOriginCFrame = nil
+			if not FUI._EmergencyPausing then
+				if wasKatanaAutoStick and Config.KatanaReturnOriginEnabled ~= false and FUI.ReturnToKatanaOrigin then
+					pcall(FUI.ReturnToKatanaOrigin, not isSeqRunning)
+				elseif not isSeqRunning then
+					FUI._KatanaOriginCFrame = nil
+				end
 			end
 		end
 		RefreshStickUI()
 		if RefreshRadarCards then pcall(RefreshRadarCards) end
-		if wasKatanaAutoStick and isSeqRunning and FUI.OnKatanaSeqStepEnded then
+		if (not FUI._EmergencyPausing) and wasKatanaAutoStick and isSeqRunning and FUI.OnKatanaSeqStepEnded then
 			local advanceTok = seqState.Token
 			task.delay(0.08, function()
 				if FUI.OnKatanaSeqStepEnded then
@@ -8546,13 +8782,13 @@ end)
 
 RefreshStickUI()
 
-CreateToggle(Tab3_Radar, "Auto-Unstick When Target Health Is 0 (Zero-Health Unstick)", Config.AutoUnstickOnZeroHealth ~= false, 3, function(state)
+CreateToggle(Tab3_Radar, "Auto-Unstick at 0 HP", Config.AutoUnstickOnZeroHealth ~= false, 3, function(state)
 	Config.AutoUnstickOnZeroHealth = state
 	savedConfig.Settings.AutoUnstickOnZeroHealth = state
 	if state and FUI.UnstickIfTargetDead then pcall(FUI.UnstickIfTargetDead) end
 	SaveConfig(false)
 end)
-CreateSectionHeader(Tab3_Radar, "Live Player Radar (Hackers & Speeders Top | Friends " .. E.Star .. " | Delete Unassigns)", 4)
+CreateSectionHeader(Tab3_Radar, "Live Player Radar (Friends " .. E.Star .. " Top)", 4)
 local RadarContainer = Instance.new("Frame") RadarContainer.LayoutOrder = 5
 RadarContainer.Size = UDim2.fromScale(1, 0) RadarContainer.AutomaticSize = Enum.AutomaticSize.Y
 RadarContainer.BackgroundTransparency = 1 RadarContainer.Parent = Tab3_Radar
@@ -8924,7 +9160,7 @@ RefreshRadarCards = function()
 end genv._TR_RefreshRadar = RefreshRadarCards pcall(RefreshRadarCards) end if FUI.SetLoadProgress then FUI.SetLoadProgress(38, "Loading Player Radar & Stick Engine...") end SetupTab3()
 local pullNearbyItems
 local function SetupTab4()
-CreateSectionHeader(Tab4_Items, "Proximity Prompt Instant Interaction Engine", 1)
+CreateSectionHeader(Tab4_Items, "World Interactions", 8)
 local function ApplyInstantPrompts() if not Config.InstantPrompt then return end pcall(function()
 		for _, desc in ipairs(workspace:GetDescendants()) do
 			if desc:IsA("ProximityPrompt") then desc.HoldDuration = 0 end end end) end
@@ -8935,21 +9171,22 @@ local function SyncInstantPromptWatcher()
 			instantPromptConn = workspace.DescendantAdded:Connect(function(desc)
 				if Config.InstantPrompt and desc:IsA("ProximityPrompt") then pcall(function() desc.HoldDuration = 0 end) end
 			end)
-			table.insert(Connections, instantPromptConn)
+			FUI._InstantPromptConn = instantPromptConn
 		end
 		task.defer(ApplyInstantPrompts)
 	elseif instantPromptConn then
 		_TR_SVC.SafeDisconnect(instantPromptConn)
 		instantPromptConn = nil
+		FUI._InstantPromptConn = nil
 	end
 end
-CreateToggle(Tab4_Items, "Instant Proximity Prompts (HoldDuration = 0 Bypass)", Config.InstantPrompt, 2, function(state)
+CreateToggle(Tab4_Items, "Instant Interactions", Config.InstantPrompt, 9, function(state)
 	Config.InstantPrompt = state SyncInstantPromptWatcher() SaveConfig(false) end)
 table.insert(Connections, ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
 	if Config.InstantPrompt then pcall(function() prompt.HoldDuration = 0 SafeFirePrompt(prompt) end) end
 end))
 if Config.InstantPrompt then SyncInstantPromptWatcher() end
-CreateSectionHeader(Tab4_Items, "Item Vacuum & Magnet Engine", 3)
+CreateSectionHeader(Tab4_Items, "Item Vacuum", 10)
 local MAGNET_KEYWORDS = {
 	"drop", "coin", "loot", "item", "gem", "cash", "gold", "orb", "star",
 	"crystal", "diamond", "money", "candy", "egg", "present", "gift",
@@ -9095,10 +9332,10 @@ pullNearbyItems = function(forceRescan)
 		end
 	end
 end
-CreateToggle(Tab4_Items, "Item Vacuum / Magnet (Pulls Nearby Items & Drops to Character)", Config.ItemMagnetEnabled == true, 4, function(state)
+CreateToggle(Tab4_Items, "Auto Item Vacuum", Config.ItemMagnetEnabled == true, 11, function(state)
 	Config.ItemMagnetEnabled = state if state then pullNearbyItems(true) end SaveConfig(false) end)
-CreateSlider(Tab4_Items, "Item Vacuum Radius (studs)", 15, 1000, Config.ItemMagnetRadius or 60, 5, function(val)
-	Config.ItemMagnetRadius = val SaveConfig(false) end) local MagnetCard = CreateCard(Tab4_Items, 46, 6)
+CreateSlider(Tab4_Items, "Vacuum Radius (studs)", 15, 1000, Config.ItemMagnetRadius or 60, 12, function(val)
+	Config.ItemMagnetRadius = val SaveConfig(false) end) local MagnetCard = CreateCard(Tab4_Items, 46, 13)
 local PulseBtn = MakeButton(MagnetCard, UDim2.new(1, -20, 0, 30), UDim2.new(0, 10, 0.5, -15), E.Magnet .. " Instant Vacuum Pulse (Pull All Items Now [E])", "Accent", 11)
 PulseBtn.MouseButton1Click:Connect(function() pullNearbyItems(true) end) end if FUI.SetLoadProgress then FUI.SetLoadProgress(46, "Loading Items & Magnet Engine...") end SetupTab4()
 local function SetupRemainingTabsAndLoops()
@@ -9110,7 +9347,7 @@ local lastRecordedHum = nil
 local RecordNaturalHumanoidDefaults, RestoreNaturalHumanoidDefaults, RestoreCharacterCollision
 local toggleFreecamState, GetFreecamAnchorCF
 local function SetupTab5()
-CreateSectionHeader(Tab5_Flight, "Flight Engine & Keybind Controls", 1)
+CreateSectionHeader(Tab5_Flight, "Flight Controls", 1)
 local FlightEngineCard = CreateCard(Tab5_Flight, 94, 2)
 FUI.CreateFavoriteStarButton(FlightEngineCard, "Master Flight Switch (Enable/Disable Flight)", UDim2.new(0.5, -26, 0, 7), UDim2.fromOffset(22, 20))
 FUI.CreateFavoriteStarButton(FlightEngineCard, "Flight Active [E] (3D Camera-Aligned Fly)", UDim2.new(1, -28, 0, 7), UDim2.fromOffset(22, 20))
@@ -9149,7 +9386,7 @@ end
 UpdateFlightUI()
 FUI.RegisterSearchFunction({
 	Name = "Master Flight Switch (Enable/Disable Flight)",
-	TabName = "Flight & Movement",
+	TabName = "Movement",
 	Keywords = "master flight switch fly enable disable",
 	Priority = 4,
 	GetState = function() return masterFlightEnabled == true end,
@@ -9371,8 +9608,8 @@ if player.Character then
 	local h = player.Character:FindFirstChildOfClass("Humanoid")
 	if h then RecordNaturalHumanoidDefaults(h) end
 end
-CreateSectionHeader(Tab5_Flight, "Master Utility & Physics Controls", 3)
-CreateToggle(Tab5_Flight, "Master Utility Switch (Enable WalkSpeed & JumpPower)", Config.MasterUtilityEnabled, 4, function(state)
+CreateSectionHeader(Tab5_Flight, "Character Physics", 3)
+CreateToggle(Tab5_Flight, "Custom Speed & Jump", Config.MasterUtilityEnabled, 4, function(state)
 	Config.MasterUtilityEnabled = state
 	if not state then RestoreNaturalHumanoidDefaults() end
 	SaveConfig(false) end)
@@ -9392,22 +9629,22 @@ RestoreCharacterCollision = function(targetChar)
 	end)
 end
 FUI.RestoreCharacterCollision = RestoreCharacterCollision
-CreateToggle(Tab5_Flight, "Noclip Mode (Disable Character CanCollide)", Config.NoclipEnabled, 5, function(state)
+CreateToggle(Tab5_Flight, "Noclip (Walk Through Walls)", Config.NoclipEnabled, 5, function(state)
 	Config.NoclipEnabled = state
 	if not state then RestoreCharacterCollision(player.Character) end
 	SaveConfig(false) end)
-CreateToggle(Tab5_Flight, "Infinite Jump (Jump Continuously Mid-Air Without Ground Touch)", Config.InfiniteJump == true, 6, function(state)
+CreateToggle(Tab5_Flight, "Infinite Jump", Config.InfiniteJump == true, 6, function(state)
 	Config.InfiniteJump = state SaveConfig(false) end)
-CreateToggle(Tab5_Flight, "Speed-Synced Spider Climb (Climb Walls at Character WalkSpeed)", Config.SpiderClimb == true, 7, function(state)
+CreateToggle(Tab5_Flight, "Wall Climb", Config.SpiderClimb == true, 7, function(state)
 	Config.SpiderClimb = state SaveConfig(false) end)
-CreateToggle(Tab5_Flight, "Shift-Down Flight Descent (Hold LeftShift to Descend)", Config.ShiftDownEnabled, 8, function(state)
+CreateToggle(Tab5_Flight, "Shift to Descend (Flight)", Config.ShiftDownEnabled, 8, function(state)
 	Config.ShiftDownEnabled = state SaveConfig(false) end)
-CreateToggle(Tab5_Flight, "Countdown / Spawn Freeze Bypass (Unanchor & Clear Freeze Tags)", Config.CountdownBypass, 9, function(state)
+CreateToggle(Tab5_Flight, "Spawn Freeze Bypass", Config.CountdownBypass, 9, function(state)
 	Config.CountdownBypass = state SaveConfig(false) end)
-CreateSectionHeader(Tab5_Flight, "Speed & Movement Sliders", 10)
+CreateSectionHeader(Tab5_Flight, "Speed & Jump Settings", 10)
 local FlySpeedSlider = CreateSlider(Tab5_Flight, "Fly Speed", 1, 1000, math.clamp(tonumber(Config.FlySpeed) or 100, 1, 1000), 11, function(val) Config.FlySpeed = val; savedConfig.Settings.FlySpeed = val; SaveConfig(false) end)
-local WalkSpeedSlider = CreateSlider(Tab5_Flight, "WalkSpeed", 1, 500, math.clamp(tonumber(Config.WalkSpeed) or 18, 1, 500), 12, function(val) Config.WalkSpeed = val; savedConfig.Settings.WalkSpeed = val; SaveConfig(false) end)
-local JumpPowerSlider = CreateSlider(Tab5_Flight, "JumpPower (1-500 | Low = Normal in Rivals / Steal an Egg)", 1, 500, math.clamp(tonumber(Config.JumpPower) or 50, 1, 500), 13, function(val) Config.JumpPower = val; savedConfig.Settings.JumpPower = val; SaveConfig(false) end)
+local WalkSpeedSlider = CreateSlider(Tab5_Flight, "Movement Speed", 1, 500, math.clamp(tonumber(Config.WalkSpeed) or 18, 1, 500), 12, function(val) Config.WalkSpeed = val; savedConfig.Settings.WalkSpeed = val; SaveConfig(false) end)
+local JumpPowerSlider = CreateSlider(Tab5_Flight, "Jump Power", 1, 500, math.clamp(tonumber(Config.JumpPower) or 50, 1, 500), 13, function(val) Config.JumpPower = val; savedConfig.Settings.JumpPower = val; SaveConfig(false) end)
 local ResetSpeedCard = CreateCard(Tab5_Flight, 46, 14)
 local ResetSpeedBtn = MakeButton(ResetSpeedCard, UDim2.new(1, -20, 0, 30), UDim2.new(0, 10, 0.5, -15), E.Refresh .. " Reset to Default (WalkSpeed: 18 | Jump: 50 | Fly Speed: 100)", "Accent", 12)
 ResetSpeedBtn.MouseButton1Click:Connect(function()
@@ -9430,7 +9667,7 @@ ResetSpeedBtn.MouseButton1Click:Connect(function()
 		end
 	end)
 end)
-CreateSectionHeader(Tab5_Flight, "Freecam Engine & Keybind Controls", 15)
+CreateSectionHeader(Tab5_Flight, "Freecam Controls", 15)
 local FreecamCard = CreateCard(Tab5_Flight, 94, 16)
 FUI.CreateFavoriteStarButton(FreecamCard, "Freecam Explorer [C] (Detach Camera & Fly)", UDim2.new(1, -30, 0, 13), UDim2.fromOffset(24, 24))
 local freecamToggleBtn = Instance.new("TextButton", FreecamCard)
@@ -9597,6 +9834,20 @@ toggleFreecamState = function()
 	if freecamEnabled then stopFreecam() else startFreecam() end
 	NotifyFeatureToggle("Freecam", freecamEnabled)
 end
+FUI.EmergencyPauseFlightAndFreecam = function()
+	local out = {
+		WasFlying = (isFlightActive and isFlightActive() == true) or false,
+		WasFreecam = (isFreecamActive and isFreecamActive() == true) or false,
+	}
+	if out.WasFlying and stopFlight then pcall(stopFlight) end
+	if out.WasFreecam and stopFreecam then pcall(stopFreecam) end
+	return out
+end
+FUI.EmergencyResumeFlightAndFreecam = function(mSnap)
+	if not mSnap then return end
+	if mSnap.WasFlying and startFlight then pcall(startFlight) end
+	if mSnap.WasFreecam and startFreecam then pcall(startFreecam) end
+end
 table.insert(Connections, UserInputService.TouchMoved:Connect(function(touch, gpe)
 	if not freecamEnabled or isClosingPermanently then return end
 	if touch.Position.X > (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X * 0.35 or 260) then
@@ -9608,7 +9859,7 @@ end))
 if FUI.RegisterSearchFunction then
 		FUI.RegisterSearchFunction({
 			Name = "Flight Active [E] (3D Camera-Aligned Fly)",
-			TabName = "Flight & Movement",
+			TabName = "Movement",
 			Keywords = "fly flight active air hover speed e",
 			Priority = 5,
 			GetState = function() return isFlightActive and isFlightActive() or false end,
@@ -9623,7 +9874,7 @@ if FUI.RegisterSearchFunction then
 		})
 		FUI.RegisterSearchFunction({
 			Name = "Master Flight Switch (Enable/Disable Flight Engine)",
-			TabName = "Flight & Movement",
+			TabName = "Movement",
 			Keywords = "master flight switch enable fly",
 			Priority = 6,
 			GetState = function() return masterFlightEnabled == true end,
@@ -9638,7 +9889,7 @@ if FUI.RegisterSearchFunction then
 		})
 		FUI.RegisterSearchFunction({
 			Name = "Freecam Explorer [C] (Detach Camera & Fly)",
-			TabName = "Flight & Movement",
+			TabName = "Movement",
 			Keywords = "freecam camera spectator detach look c",
 			Priority = 7,
 			GetState = function() return isFreecamActive and isFreecamActive() or false end,
@@ -9664,8 +9915,8 @@ RefreshFreecamUI()
 end if FUI.SetLoadProgress then FUI.SetLoadProgress(56, "Loading Flight, Noclip & Freecam...") end xpcall(SetupTab5, warn)
 local SelectedTargets, FlingActive = {}, false local RefreshFlingPlayerList, StopFling
 local function SetupTab6()
-CreateSectionHeader(Tab6_Instant, E.Bolt .. " Multi-Target Fling Hub (With Auto Network Pause Bypass)", 1)
-CreateToggle(Tab6_Instant, "Auto-Select Players When New Player Joins (Friends Excluded)", Config.AutoSelectFling == true, 2, function(state)
+CreateSectionHeader(Tab6_Instant, "Multi-Target Fling Hub", 1)
+CreateToggle(Tab6_Instant, "Auto-Select New Players (No Friends)", Config.AutoSelectFling == true, 2, function(state)
 	Config.AutoSelectFling = state SaveConfig(false) end)
 local FlingHubCard = CreateCard(Tab6_Instant, 356, 3) local statusLabel = Instance.new("TextLabel")
 statusLabel.Size = UDim2.new(1, -24, 0, 22) statusLabel.Position = UDim2.fromOffset(12, 8)
@@ -9869,7 +10120,16 @@ local function Message(title, text, timeLen) pcall(function() StarterGui:SetCore
 			for _, targetPlayer in ipairs(validTargets) do if FlingActive then SkidFling(targetPlayer)
 					task.wait(0.05) else break end end task.wait(0.2) end end) end StopFling = function()
 	if not FlingActive then return end FlingActive = false UpdateStatus() NotifyFeatureToggle("Target Fling", false)
-	Message("T.R Fling", "Fling engine stopped.", 2) end startButton.MouseButton1Click:Connect(StartFling)
+	Message("T.R Fling", "Fling engine stopped.", 2) end
+	FUI.EmergencyPauseFling = function()
+		local wasFling = (FlingActive == true)
+		if wasFling then pcall(StopFling) end
+		return { WasFling = wasFling }
+	end
+	FUI.EmergencyResumeFling = function(fSnap)
+		if fSnap and fSnap.WasFling then pcall(StartFling) end
+	end
+	startButton.MouseButton1Click:Connect(StartFling)
 stopButton.MouseButton1Click:Connect(StopFling)
 selectAllButton.MouseButton1Click:Connect(function() ToggleAllPlayers(true) end)
 deselectAllButton.MouseButton1Click:Connect(function() ToggleAllPlayers(false) end) genv._TR_RefreshFling = RefreshFlingPlayerList pcall(RefreshFlingPlayerList) end if FUI.SetLoadProgress then FUI.SetLoadProgress(64, "Loading Multi-Target Fling Hub...") end xpcall(SetupTab6, warn)
@@ -10466,7 +10726,7 @@ local function SetupTab7()
 						local _, onScreen, sDist = worldToScreenDistance(pp)
 						if onScreen and sDist <= bestDist and isTargetVisible(part, char) then
 							bestDist, bestPlr = sDist, plr end end end end end return bestPlr end
-	CreateSectionHeader(Tab7_Visuals, "1. Aimbot Engines ([Q] Normal | [T] Target Player)", 1)
+	CreateSectionHeader(Tab7_Visuals, "Aimbot Engines", 1)
 
 	local function attachCollapsibleArrow(card, mainToggleBtn, rightTopObj, expandedH, extraItems, onToggleExtra)
 		card.ClipsDescendants = true
@@ -10600,12 +10860,12 @@ FUI.CreateFavoriteStarButton(TargetAimbotCard, "2. Target Specific Player Aimbot
 	attachCollapsibleArrow(TargetAimbotCard, targetAimbotToggleBtn, targetSelectBtn, 94, { tAimKeyLabel, targetAimKeyAssignBtn, targetAimKeyDeleteBtn }, function(exp)
 		if not exp then targetListFrame.Visible = false end
 	end)
-	CreateToggle(Tab7_Visuals, "Target Aim: Auto-Select New Joiners (Friends Excluded)", Config.AutoSelectTargetAim == true, 4, function(state)
+	CreateToggle(Tab7_Visuals, "Auto-Select New Targets (No Friends)", Config.AutoSelectTargetAim == true, 4, function(state)
 		Config.AutoSelectTargetAim = state
 		savedConfig.Settings.AutoSelectTargetAim = state
 		SaveConfig(false)
 	end)
-	CreateToggle(Tab7_Visuals, "Target Aim: Auto-Stick Head on Katana Target (Until 0 HP | [N] Unstick)", Config.TargetAimKatanaHeadStick == true, 5, function(state)
+	CreateToggle(Tab7_Visuals, "Auto-Stick on Katana Target", Config.TargetAimKatanaHeadStick == true, 5, function(state)
 		Config.TargetAimKatanaHeadStick = state
 		savedConfig.Settings.TargetAimKatanaHeadStick = state
 		if not state and FUI._KatanaAutoStickActive and SetStickTarget then
@@ -11118,7 +11378,7 @@ FUI.CreateFavoriteStarButton(TargetAimbotCard, "2. Target Specific Player Aimbot
 		refreshKatanaPosUI()
 
 		-- 1. Return to Original Position Function (Directly above Player Dropdown)
-		CreateToggle(KatanaUpgradeContainer, "Katana TP: Return to Original Position (On 0 HP / [N] / Unstick)", Config.KatanaReturnOriginEnabled ~= false, 2, function(state)
+		CreateToggle(KatanaUpgradeContainer, "Return to Original Position", Config.KatanaReturnOriginEnabled ~= false, 2, function(state)
 			Config.KatanaReturnOriginEnabled = state
 			savedConfig.Settings.KatanaReturnOriginEnabled = state
 			SaveConfig(false)
@@ -11511,6 +11771,7 @@ FUI.CreateFavoriteStarButton(TargetAimbotCard, "2. Target Specific Player Aimbot
 
 		FUI.StartKatanaManualSequence = function(mainPlr)
 			if not mainPlr or not mainPlr.Parent or mainPlr == player then return end
+			local preservedOrigin = (seqState.Active or (IsStickingToPlayer and IsStickingToPlayer())) and FUI._KatanaOriginCFrame or nil
 			seqState.Token = seqState.Token + 1
 			local myToken = seqState.Token
 			seqState.Stopping = true
@@ -11518,7 +11779,7 @@ FUI.CreateFavoriteStarButton(TargetAimbotCard, "2. Target Specific Player Aimbot
 				pcall(SetStickTarget, nil)
 			end
 			seqState.Stopping = false
-			FUI._KatanaOriginCFrame = nil
+			FUI._KatanaOriginCFrame = preservedOrigin
 			if FUI.SaveKatanaOriginIfNeeded then pcall(FUI.SaveKatanaOriginIfNeeded) end
 			local apOn = (Config.KatanaAutoPlayEnabled == true)
 			local maxP, _ = parseAutoPlayRepeats(Config.KatanaAutoPlayRepeats)
@@ -11529,6 +11790,65 @@ FUI.CreateFavoriteStarButton(TargetAimbotCard, "2. Target Specific Player Aimbot
 			seqState.StepIdx = 0
 			seqState.Active = true
 			advanceKatanaSeq(myToken, 0)
+		end
+
+		FUI.EmergencyPauseStickAndSeq = function()
+			local out = {
+				HadSeq = (seqState.Active == true),
+				HadStick = (StickTarget ~= nil),
+				StickTarget = StickTarget,
+				StickMode = StickMode,
+				WasKatanaAutoStick = (FUI._KatanaAutoStickActive == true),
+				OriginCFrame = FUI._KatanaOriginCFrame,
+			}
+			if seqState.Active then
+				local qCopy = {}
+				for i, item in ipairs(seqState.Queue) do qCopy[i] = item end
+				out.Seq = {
+					MainPlayer = seqState.MainPlayer,
+					Pass = seqState.Pass,
+					MaxPasses = seqState.MaxPasses,
+					Queue = qCopy,
+					StepIdx = seqState.StepIdx,
+				}
+				seqState.Token = seqState.Token + 1
+				seqState.Stopping = true
+				seqState.Active = false
+				seqState.Stopping = false
+				setSeqStatus("Seq: PAUSED (Emergency Stop)", false)
+			end
+			if StickTarget and SetStickTarget then
+				pcall(SetStickTarget, nil)
+			end
+			return out
+		end
+
+		FUI.EmergencyResumeStickAndSeq = function(sSnap)
+			if not sSnap then return end
+			FUI._KatanaOriginCFrame = sSnap.OriginCFrame
+			if sSnap.StickMode then
+				StickMode = sSnap.StickMode
+				Config.StickMode = StickMode
+				savedConfig.Settings.StickMode = StickMode
+			end
+			if sSnap.HadSeq and sSnap.Seq then
+				seqState.Token = seqState.Token + 1
+				local myToken = seqState.Token
+				seqState.MainPlayer = sSnap.Seq.MainPlayer
+				seqState.Pass = sSnap.Seq.Pass or 1
+				seqState.MaxPasses = sSnap.Seq.MaxPasses or 1
+				seqState.Queue = sSnap.Seq.Queue or {}
+				seqState.StepIdx = math.max(0, (sSnap.Seq.StepIdx or 1) - 1)
+				seqState.Stopping = false
+				seqState.Active = true
+				advanceKatanaSeq(myToken, 0)
+			elseif sSnap.HadStick and sSnap.StickTarget and sSnap.StickTarget.Parent then
+				if sSnap.WasKatanaAutoStick and FUI.TriggerKatanaHeadStick then
+					pcall(FUI.TriggerKatanaHeadStick, sSnap.StickTarget, true)
+				elseif SetStickTarget then
+					pcall(SetStickTarget, sSnap.StickTarget)
+				end
+			end
 		end
 
 		dropHeaderBtn.MouseButton1Click:Connect(function()
@@ -11593,7 +11913,7 @@ FUI.CreateFavoriteStarButton(TargetAimbotCard, "2. Target Specific Player Aimbot
 		refreshSeqHeaderAndControls()
 	end
 
-	CreateSectionHeader(Tab7_Visuals, "2. Unified Auto-Shoot / Triggerbot (1. Aimbot Lock | 2. Normal Crosshair)", 7)
+	CreateSectionHeader(Tab7_Visuals, "Auto-Shoot & Triggerbot", 7)
 
 	local AutoShootCard = CreateCard(Tab7_Visuals, 132, 8)
 FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto-Shoot [Z]", UDim2.new(1, -30, 0, 6), UDim2.fromOffset(22, 20))
@@ -11635,7 +11955,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 	autoShootNormalModeBtn.Font = Enum.Font.GothamBold autoShootNormalModeBtn.TextSize = 11
 	autoShootNormalModeBtn.TextColor3 = Color3.fromRGB(255, 255, 255) AddCorner(autoShootNormalModeBtn, 6) FUI.AttachSpringAndRipple(autoShootNormalModeBtn)
 
-	local asDelaySliderHandle = CreateSlider(Tab7_Visuals, "Triggerbot Fire Rate / Burst Delay (ms)", 1, 100, math.clamp(tonumber(Config.AutoShootDelayMs) or 25, 1, 100), 9, function(val)
+	local asDelaySliderHandle = CreateSlider(Tab7_Visuals, "Auto-Shoot Delay (ms)", 1, 100, math.clamp(tonumber(Config.AutoShootDelayMs) or 25, 1, 100), 9, function(val)
 		Config.AutoShootDelayMs = val
 		savedConfig.Settings.AutoShootDelayMs = val
 		SaveConfig(false)
@@ -11644,7 +11964,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		if asDelaySliderHandle and asDelaySliderHandle.Card then asDelaySliderHandle.Card.Visible = exp end
 	end)
 
-	CreateSectionHeader(Tab7_Visuals, "3. Aimbot Targeting, FOV Circle & Protections", 10)
+	CreateSectionHeader(Tab7_Visuals, "Targeting & Protections", 10)
 
 	local AimbotExtraCard = CreateCard(Tab7_Visuals, 48, 11)
 	local aimPartBtn = MakeButton(AimbotExtraCard, UDim2.new(0.34, -10, 0, 32), UDim2.fromOffset(10, 8), "", "Accent", 12)
@@ -11670,22 +11990,22 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 	excludeListLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	excludeListLayout.Padding = UDim.new(0, 5)
 
-	FovSliderObj = CreateSlider(Tab7_Visuals, "Aimbot FOV Circle Radius (px)", 20, 800, FOV_RADIUS, 12, function(val)
+	FovSliderObj = CreateSlider(Tab7_Visuals, "FOV Circle Radius (px)", 20, 800, FOV_RADIUS, 12, function(val)
 		FOV_RADIUS = val Config.AimbotFOVRadius = val if fovBox then fovBox.Text = tostring(val) end
 		SyncAimbotFovCircleVisibility() SaveConfig(false) end)
-	CreateToggle(Tab7_Visuals, "Show Aimbot FOV Circle (Turn OFF for Full-Screen Aimbot)", fovCircleEnabled, 13, function(state)
+	CreateToggle(Tab7_Visuals, "Show FOV Circle", fovCircleEnabled, 13, function(state)
 		fovCircleEnabled = state Config.AimbotFOVCircleEnabled = state currentTarget = nil
 		SyncAimbotFovCircleVisibility() SaveConfig(false) end)
-	CreateToggle(Tab7_Visuals, "Aggressive Strong Lock Mode (Instant Snap + Velocity Lead)", strongLock, 14, function(state)
+	CreateToggle(Tab7_Visuals, "Strong Lock (Instant Snap)", strongLock, 14, function(state)
 		strongLock = state Config.StrongLock = state if not strongLock then currentTarget = nil end
 		SaveConfig(false) end)
-	CreateToggle(Tab7_Visuals, "Raycast Wallcheck (Stop Aim & Auto-Shoot Behind Walls)", wallcheckEnabled, 15, function(state)
+	CreateToggle(Tab7_Visuals, "Wall Check (Visibility)", wallcheckEnabled, 15, function(state)
 		wallcheckEnabled = state Config.WallcheckEnabled = state SaveConfig(false) end)
-	CreateToggle(Tab7_Visuals, "Only Aim at Enemies (Ignore Teammates in Normal Aimbot)", aimbotTeamCheck, 16, function(state)
+	CreateToggle(Tab7_Visuals, "Ignore Teammates", aimbotTeamCheck, 16, function(state)
 		aimbotTeamCheck = state Config.AimbotTeamCheck = state
 		if state and currentTarget and IsTeammate(currentTarget) then currentTarget = nil end SaveConfig(false)
 	end)
-	CreateToggle(Tab7_Visuals, "Enemy Katana Auto-Alert & Deflect Pause (Pause Aimbot & AutoShoot)", Config.AntiKatanaEnabled ~= false, 17, function(state)
+	CreateToggle(Tab7_Visuals, "Katana Deflect Alert & Pause", Config.AntiKatanaEnabled ~= false, 17, function(state)
 		Config.AntiKatanaEnabled = state savedConfig.Settings.AntiKatanaEnabled = state
 		if not state then if SetKatanaClickBlockState then SetKatanaClickBlockState(false) end if KatanaWarnBanner then KatanaWarnBanner.Visible = false end end
 		SaveConfig(false) end)
@@ -11753,7 +12073,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 	if FUI.RegisterSearchFunction then
 		FUI.RegisterSearchFunction({
 			Name = "1. Normal Aimbot [Q] (Camera Lock)",
-			TabName = "Aimbot & Visuals",
+			TabName = "Combat",
 			Keywords = "normal aimbot lock head body q camera aim",
 			Priority = 1,
 			GetState = function() return aimbotEnabled == true end,
@@ -11761,7 +12081,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		})
 		FUI.RegisterSearchFunction({
 			Name = "2. Target Specific Player Aimbot [T]",
-			TabName = "Aimbot & Visuals",
+			TabName = "Combat",
 			Keywords = "target specific player aimbot lock t aim",
 			Priority = 2,
 			GetState = function() return targetAimbotEnabled == true end,
@@ -11769,7 +12089,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		})
 		FUI.RegisterSearchFunction({
 			Name = "Auto-Shoot Mode 1: Aimbot Lock Auto-Shoot [Z]",
-			TabName = "Aimbot & Visuals",
+			TabName = "Combat",
 			Keywords = "aimbot lock auto shoot triggerbot fire z shoot",
 			Priority = 3,
 			GetState = function() return aimbotAutoShootEnabled == true end,
@@ -11777,7 +12097,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		})
 		FUI.RegisterSearchFunction({
 			Name = "Auto-Shoot Mode 2: Normal Crosshair Auto-Shoot [Z]",
-			TabName = "Aimbot & Visuals",
+			TabName = "Combat",
 			Keywords = "normal auto shoot triggerbot rapid fire z shoot",
 			Priority = 4,
 			GetState = function() return autoShootEnabled == true end,
@@ -11794,7 +12114,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 	local targetRowCache = {}
 	local targetCtrlRow = nil
 	local function rebuildTargetSelectList()
-		if not isMenuVisible or ActiveTabName ~= "Aimbot & Visuals" or not targetListFrame or not targetListFrame.Visible then return end
+		if not isMenuVisible or ActiveTabName ~= "Combat" or not targetListFrame or not targetListFrame.Visible then return end
 		local theme, totalH = GetTheme(), 0
 		if not targetCtrlRow or not targetCtrlRow.Parent then
 			targetCtrlRow = Instance.new("Frame")
@@ -11920,7 +12240,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		excludeBtn.Text = "Exclude Players: " .. tostring(c) end
 	rebuildExcludeList = function()
 		FUI.RebuildExcludeList = rebuildExcludeList
-		if not isMenuVisible or ActiveTabName ~= "Aimbot & Visuals" or not excludeFrame or not excludeFrame.Visible then updateExcludeCount() return end
+		if not isMenuVisible or ActiveTabName ~= "Combat" or not excludeFrame or not excludeFrame.Visible then updateExcludeCount() return end
 		for _, ch in ipairs(excludeList:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
 		local theme, totalH = GetTheme(), 0
 		local sortedEntries = FUI.GetSortedPlayersFriendsThenNearest()
@@ -12080,6 +12400,41 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		end
 	end
 
+	FUI.EmergencyPauseAimbot = function()
+		local out = {
+			Aimbot = (aimbotEnabled == true),
+			TargetAimbot = (targetAimbotEnabled == true),
+			CurrentTarget = currentTarget,
+			AutoShoot = (autoShootMasterEnabled == true),
+			WasAnyActive = (aimbotEnabled == true or targetAimbotEnabled == true or autoShootMasterEnabled == true),
+		}
+		aimbotEnabled = false
+		targetAimbotEnabled = false
+		autoShootMasterEnabled = false
+		currentTarget = nil
+		Config.AimbotEnabled = false
+		Config.TargetAimbotEnabled = false
+		SyncAutoShootModeFlags()
+		StopAutoShootFiring()
+		if aimbotStatusLabel then aimbotStatusLabel.Text = "Status: PAUSED (Emergency)" end
+		RefreshAimbotVisuals()
+		return out
+	end
+
+	FUI.EmergencyResumeAimbot = function(aSnap)
+		if not aSnap then return end
+		aimbotEnabled = (aSnap.Aimbot == true)
+		targetAimbotEnabled = (aSnap.TargetAimbot == true)
+		autoShootMasterEnabled = (aSnap.AutoShoot == true)
+		Config.AimbotEnabled = aimbotEnabled
+		Config.TargetAimbotEnabled = targetAimbotEnabled
+		if aSnap.CurrentTarget and aSnap.CurrentTarget.Parent then
+			currentTarget = aSnap.CurrentTarget
+		end
+		SyncAutoShootModeFlags()
+		RefreshAimbotVisuals()
+	end
+
 	toggleTargetAimbot = function()
 		if targetAimbotEnabled and FUI._KatanaTargetAimLocked and FUI._KatanaAutoStickActive and IsStickingToPlayer and IsStickingToPlayer() then
 			if NotifyFeatureToggle then NotifyFeatureToggle("Target Aimbot Locked (Unstick [N] First)", true) end
@@ -12184,8 +12539,8 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		})
 		if excludeFrame.Visible then rebuildExcludeList() end end) RefreshAimbotVisuals()
 
-	CreateSectionHeader(Tab7_Visuals, "4. Player ESP (Chams, 3D Boxes & Health/Shield Bars)", 18)
-	CreateToggle(Tab7_Visuals, "Player Highlight & 3D Box ESP (Chams + Hitbox Boxes)", Config.ESPEnabled, 19, function(state)
+	CreateSectionHeader(FUI.Tab_VisualsWorld, "Player ESP", 1)
+	CreateToggle(FUI.Tab_VisualsWorld, "Player Highlights & 3D Boxes", Config.ESPEnabled, 2, function(state)
 		Config.ESPEnabled = state
 		if not state then
 			clearAllHighlights()
@@ -12196,7 +12551,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		RefreshESPHighlights()
 		SaveConfig(false)
 	end)
-	CreateToggle(Tab7_Visuals, "Player Health & Shield Bars (Visible At Any Distance | Works Without ESP)", Config.ESPHealthBars ~= false, 20, function(state)
+	CreateToggle(FUI.Tab_VisualsWorld, "Health & Shield Bars", Config.ESPHealthBars ~= false, 3, function(state)
 		Config.ESPHealthBars = state
 		if not state and not Config.ESPEnabled then
 			clearAllAdornments()
@@ -12206,10 +12561,10 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		SaveConfig(false)
 	end)
 
-	CreateSectionHeader(Tab7_Visuals, "5. Camera Field of View & Perspective", 21)
-	FUI.FovSliderHandle = CreateSlider(Tab7_Visuals, "Camera Field of View (FOV)", 30, 120, Config.FOV, 22, function(val)
+	CreateSectionHeader(FUI.Tab_VisualsWorld, "Camera Controls", 4)
+	FUI.FovSliderHandle = CreateSlider(FUI.Tab_VisualsWorld, "Field of View (FOV)", 30, 120, Config.FOV, 5, function(val)
 		Config.FOV = val pcall(function() workspace.CurrentCamera.FieldOfView = val end) SaveConfig(false) end)
-	local CamModeCard = CreateCard(Tab7_Visuals, 50, 23) local CamModeList = Instance.new("UIListLayout")
+	local CamModeCard = CreateCard(FUI.Tab_VisualsWorld, 50, 6) local CamModeList = Instance.new("UIListLayout")
 	CamModeList.FillDirection = Enum.FillDirection.Horizontal
 	CamModeList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	CamModeList.VerticalAlignment = Enum.VerticalAlignment.Center CamModeList.Padding = UDim.new(0, 8)
@@ -12224,20 +12579,20 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		MBtn.MouseButton1Click:Connect(function() ApplyCameraMode(modeName) end) end
 
 	do
-		CreateToggle(Tab7_Visuals, "Hold-to-Zoom Binoculars (Hold Key to Smoothly Zoom FOV)", Config.ZoomBinocularsEnabled ~= false, 24, function(state)
+		CreateToggle(FUI.Tab_VisualsWorld, "Binoculars Zoom (Hold Key)", Config.ZoomBinocularsEnabled ~= false, 7, function(state)
 			Config.ZoomBinocularsEnabled = state
 			savedConfig.Settings.ZoomBinocularsEnabled = state
 			if not state and FUI.SetBinocularsZoom then FUI.SetBinocularsZoom(false) end
 			SaveConfig(false)
 		end)
 
-		FUI.ZoomFovSlider = CreateSlider(Tab7_Visuals, "Binoculars Zoom FOV (5°-65° | Hold Key + Scroll Wheel)", 5, 65, math.clamp(tonumber(Config.ZoomTargetFOV) or 20, 5, 65), 25, function(val)
+		FUI.ZoomFovSlider = CreateSlider(FUI.Tab_VisualsWorld, "Zoom Field of View", 5, 65, math.clamp(tonumber(Config.ZoomTargetFOV) or 20, 5, 65), 8, function(val)
 			Config.ZoomTargetFOV = val
 			savedConfig.Settings.ZoomTargetFOV = val
 			SaveConfig(false)
 		end)
 
-		local ZoomKeyCard = CreateCard(Tab7_Visuals, 44, 26)
+		local ZoomKeyCard = CreateCard(FUI.Tab_VisualsWorld, 44, 9)
 		local zkLbl = MakeLabel(ZoomKeyCard, UDim2.new(0.46, -10, 1, 0), UDim2.fromOffset(14, 0), "Binoculars Hold Key:", Enum.Font.GothamSemibold, 12, "TextPrimary", Enum.TextXAlignment.Left)
 		zkLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		local zkBindBtn = MakeButton(ZoomKeyCard, UDim2.new(0.32, -8, 0, 28), UDim2.new(0.46, 2, 0.5, -14), "Hold: [" .. tostring(Config.ZoomKeybind or "B") .. "]", "PanelBg", 11)
@@ -12423,17 +12778,17 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		end
 	end
 
-	CreateSectionHeader(Tab7_Visuals, "6. Lighting, Fullbright & Time Presets", 26)
-	CreateToggle(Tab7_Visuals, "Fullbright Lighting Mode (No Shadows + Max Illumination)", Config.FullbrightEnabled, 27, function(state)
+	CreateSectionHeader(FUI.Tab_VisualsWorld, "World & Lighting", 10)
+	CreateToggle(FUI.Tab_VisualsWorld, "Fullbright Lighting", Config.FullbrightEnabled, 11, function(state)
 		Config.FullbrightEnabled = state if not state then pcall(function()
 				Lighting.Brightness = DefaultLighting.Brightness
 				Lighting.GlobalShadows = DefaultLighting.GlobalShadows
 				Lighting.OutdoorAmbient = DefaultLighting.OutdoorAmbient end) end SaveConfig(false) end)
-	CreateToggle(Tab7_Visuals, "Remove Fog (Clear Legacy Fog & Atmosphere Haze)", Config.NoFogEnabled == true, 28, function(state)
+	CreateToggle(FUI.Tab_VisualsWorld, "Remove Fog", Config.NoFogEnabled == true, 12, function(state)
 		Config.NoFogEnabled = state
 		if state then ApplyNoFog() else RestoreFog() end
 		SaveConfig(false) end)
-	local TimeCard = CreateCard(Tab7_Visuals, 50, 29) local TimeList = Instance.new("UIListLayout")
+	local TimeCard = CreateCard(FUI.Tab_VisualsWorld, 50, 13) local TimeList = Instance.new("UIListLayout")
 	TimeList.FillDirection = Enum.FillDirection.Horizontal
 	TimeList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	TimeList.VerticalAlignment = Enum.VerticalAlignment.Center TimeList.Padding = UDim.new(0, 10)
@@ -12446,7 +12801,7 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 end if FUI.SetLoadProgress then FUI.SetLoadProgress(74, "Loading Aimbot, ESP & Lighting...") end xpcall(SetupTab7, warn)
 local RunningExecutorThreads = {}
 local function SetupTab8()
-	CreateSectionHeader(Tab8_Executor, "Multi-Tab Luau Script Executor", 1)
+	CreateSectionHeader(Tab8_Executor, "Luau Script Executor", 1)
 	local ExecHeaderCard = CreateCard(Tab8_Executor, 46, 2)
 	local ScrollLeftBtn = MakeButton(ExecHeaderCard, UDim2.fromOffset(28, 28), UDim2.new(0, 8, 0.5, -14), "<", "PanelBg", 13)
 	ScrollLeftBtn.ZIndex = 10
@@ -12835,7 +13190,7 @@ local function SetupTab8()
 	local function SyncConsoleUI()
 		ConsoleRenderQueued = false
 		if isClosingPermanently or not ConsoleScroll or not ConsoleScroll.Parent then return end
-		if not ConsoleOpen or not isMenuVisible or ActiveTabName ~= "Script Executor" then return end
+		if not ConsoleOpen or not isMenuVisible or ActiveTabName ~= "Executor" then return end
 		if not ConsoleDirty then return end
 		ConsoleDirty = false
 		for _, ch in ipairs(ConsoleScroll:GetChildren()) do
@@ -12882,7 +13237,7 @@ local function SetupTab8()
 			table.remove(ConsoleMeta, 1)
 		end
 		ConsoleDirty = true
-		if ConsoleOpen and isMenuVisible and ActiveTabName == "Script Executor" and not ConsoleRenderQueued then
+		if ConsoleOpen and isMenuVisible and ActiveTabName == "Executor" and not ConsoleRenderQueued then
 			ConsoleRenderQueued = true
 			task.defer(SyncConsoleUI)
 		end
@@ -13656,8 +14011,8 @@ local function SetupTab12()
 		end
 	}
 
-	CreateSectionHeader(Tab12_Emotes, "Emote & Animation Controls (Zero Popups | Pin ★ Fav or ○ Wheel)", 1)
-	CreateToggle(Tab12_Emotes, "Walk While Emoting (Keep Emote Active While Moving)", Config.EmoteWalkEnabled == true, 2, function(state)
+	CreateSectionHeader(Tab12_Emotes, "Emote & Animation Controls", 1)
+	CreateToggle(Tab12_Emotes, "Walk While Emoting", Config.EmoteWalkEnabled == true, 2, function(state)
 		Config.EmoteWalkEnabled = state
 		savedConfig.Settings.EmoteWalkEnabled = state
 		SaveConfig(false)
@@ -13666,12 +14021,12 @@ local function SetupTab12()
 			task.spawn(function() playEmoteById(replayId) end)
 		end
 	end)
-	CreateToggle(Tab12_Emotes, "Auto-Reload Last Animation Pack on Respawn", Config.EmoteAutoReload == true, 3, function(state)
+	CreateToggle(Tab12_Emotes, "Auto-Reload Last Animation Pack", Config.EmoteAutoReload == true, 3, function(state)
 		Config.EmoteAutoReload = state
 		savedConfig.Settings.EmoteAutoReload = state
 		SaveConfig(false)
 	end)
-	CreateSlider(Tab12_Emotes, "Emote Playback Speed (10 = 1.0x | 50 = 5.0x)", 1, 50, math.clamp(tonumber(Config.EmoteSpeed) or 10, 1, 50), 4, function(val)
+	CreateSlider(Tab12_Emotes, "Emote Speed (10 = 1.0x)", 1, 50, math.clamp(tonumber(Config.EmoteSpeed) or 10, 1, 50), 4, function(val)
 		Config.EmoteSpeed = val
 		savedConfig.Settings.EmoteSpeed = val
 		if currentEmoteTrack and currentEmoteTrack.IsPlaying then
@@ -14571,7 +14926,7 @@ GetPlayerDetectionState = function(plrName)
 	return 3, nil, 80
 end
 
-CreateSectionHeader(Tab9_Detector, "Hacker & Abnormal Speed Detector (Min Speed: 100 s/s | 1. Hackers | 2. Speed | 3. Normal)", 1)
+CreateSectionHeader(Tab9_Detector, "Hacker & Speed Detector", 1)
 local ControlsCard = CreateCard(Tab9_Detector, 0, 2)
 ControlsCard.AutomaticSize = Enum.AutomaticSize.Y
 local CtrlPad = Instance.new("UIPadding")
@@ -16275,7 +16630,7 @@ vars.createButton = function(parent, name, text, baseColor, hoverColor)
 	return button
 end
 
-CreateSectionHeader(Tab10_Avatar, "Avatar Changer & Saver (Local R6/R15 Try-On | Click Player | Username | 3D Preview)", 1)
+CreateSectionHeader(Tab10_Avatar, "Avatar Changer & 3D Preview", 1)
 
 local AvatarControlCard = CreateCard(Tab10_Avatar, 0, 2)
 AvatarControlCard.AutomaticSize = Enum.AutomaticSize.Y
@@ -16405,7 +16760,7 @@ vars.RefreshButton = MakeButton(vars.SearchRow, UDim2.new(0, 86, 1, 0), UDim2.ne
 local refreshStroke = vars.addStroke(vars.RefreshButton, initTheme.Stroke, 1, 0.35)
 RegisterThemeObject(refreshStroke, "Color", "Stroke")
 
-CreateSectionHeader(Tab10_Avatar, "Saved Avatars Library (Click Name to Wear/Unequip | Hover/Click 3D for Preview)", 3)
+CreateSectionHeader(Tab10_Avatar, "Saved Avatars", 3)
 
 vars.List = Instance.new("Frame")
 vars.List.Name = "AvatarList"
@@ -22460,7 +22815,7 @@ table.insert(Connections, RunService.Heartbeat:Connect(function(deltaTime)
 	frameCount = frameCount + 1 local now = os.clock() local fpsStep = (Config.GuiPerfMode == "Eco" and 1.2) or (Config.GuiPerfMode == "Balanced" and 0.65) or 0.5 if now - lastFpsTime >= fpsStep then
 		currentFps = math.floor(frameCount / (now - lastFpsTime) + 0.5) frameCount = 0 lastFpsTime = now
 		local needHud = (FUI.TelemetryHudFrame and FUI.TelemetryHudFrame.Visible)
-		local needDash = (isMenuVisible and (ActiveTabName == "Themes & Status" or ActiveTabName == "Dashboard & Themes"))
+		local needDash = (isMenuVisible and ActiveTabName == "Appearance & HUD")
 		if needDash or needHud then
 			local pingMs = 0 local okPing, pingVal = pcall(player.GetNetworkPing, player)
 			if okPing and type(pingVal) == "number" then pingMs = math.floor(pingVal * 1000 + 0.5) end
@@ -22490,7 +22845,7 @@ table.insert(Connections, RunService.Heartbeat:Connect(function(deltaTime)
 		if isMenuVisible and not ActiveKeybindCaptureCallback then
 			if ActiveTabName == "Player Radar" then RefreshRadarCards()
 			elseif ActiveTabName == "Target Fling" then RefreshFlingPlayerList()
-			elseif ActiveTabName == "Aimbot & Visuals" then
+			elseif ActiveTabName == "Combat" then
 				if genv._TR_RefreshTargetAimbotList then pcall(genv._TR_RefreshTargetAimbotList) end
 				if excludeFrame and excludeFrame.Visible and rebuildExcludeList then pcall(rebuildExcludeList) end
 				if FUI.RefreshKatanaSeqList then pcall(FUI.RefreshKatanaSeqList) end
@@ -22572,8 +22927,14 @@ table.insert(Connections, UserInputService.InputBegan:Connect(function(input, gp
 			local cb = ActiveKeybindCaptureCallback
 			ActiveKeybindCaptureCallback = nil
 			if input.KeyCode == Enum.KeyCode.Delete or keyName == "Delete" or input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.Escape then
-				cb("None") else cb(keyName) end return end if input.KeyCode == Enum.KeyCode.X then
-			SetMenuVisible(not isMenuVisible) return end local mlKey = Config.MouseLockKeybind or "M"
+				cb("None") else cb(keyName) end return end
+		local guiToggleKey = Config.GuiToggleKeybind or "X"
+		if guiToggleKey ~= "None" and keyName == guiToggleKey then
+			SetMenuVisible(not isMenuVisible) return end
+		local emergKey = Config.EmergencyStopKeybind or "P"
+		if emergKey ~= "None" and keyName == emergKey and FUI.ToggleEmergencyStop then
+			pcall(FUI.ToggleEmergencyStop) return end
+		local mlKey = Config.MouseLockKeybind or "M"
 		if mlKey ~= "None" and keyName == mlKey then SetMouseLockState(not CursorUnlockedOverride) return end
 		if gp then return end local aimKey = Config.AimbotKeybind or "Q"
 		if aimKey ~= "None" and keyName == aimKey then toggleAimbot() return end
@@ -22581,7 +22942,7 @@ table.insert(Connections, UserInputService.InputBegan:Connect(function(input, gp
 		if tAimKey ~= "None" and keyName == tAimKey and toggleTargetAimbot then toggleTargetAimbot() return end
 		local asKey = Config.AutoShootKeybind or "Z"
 		if asKey ~= "None" and keyName == asKey and toggleAutoShoot then toggleAutoShoot() return end
-		if input.KeyCode == Enum.KeyCode.E and ActiveTabName == "Items & Prompts" then
+		if input.KeyCode == Enum.KeyCode.E and ActiveTabName == "Teleport & Items" then
 			if pullNearbyItems then pullNearbyItems() end return end
 		local flyKey = savedConfig.Settings.FlyKeybind or Config.FlyKeybind or "E"
 		if flyKey ~= "None" and keyName == flyKey and masterFlightEnabled and toggleFlightState then
@@ -22706,6 +23067,7 @@ local function ShutdownInstance(immediate) if isClosingPermanently then return e
 	if FUI.SaveExecutorBufferNow then pcall(FUI.SaveExecutorBufferNow) end
 	if _savePending then FlushConfigNow(false) end
 	if FUI._FpsAddedConn then _TR_SVC.SafeDisconnect(FUI._FpsAddedConn) FUI._FpsAddedConn = nil end
+	if FUI._InstantPromptConn then _TR_SVC.SafeDisconnect(FUI._InstantPromptConn) FUI._InstantPromptConn = nil end
 	if FUI.RestoreFpsBooster and Config.FpsBoosterEnabled then pcall(FUI.RestoreFpsBooster) end
 	if FUI.ClearWaypointBeacons then pcall(FUI.ClearWaypointBeacons) end
 	if FUI.ResetWalkFade then pcall(FUI.ResetWalkFade) end
@@ -22715,6 +23077,9 @@ local function ShutdownInstance(immediate) if isClosingPermanently then return e
 	if FUI.StopKatanaSequence then pcall(FUI.StopKatanaSequence, "Shutdown") end
 	if FUI.StopKatanaTpAction then pcall(FUI.StopKatanaTpAction, "Shutdown") end
 	FUI._KatanaOriginCFrame = nil
+	FUI._EmergencyPaused = false
+	FUI._EmergencyPausing = false
+	FUI._EmergencySnapshot = nil
 	if FUI._KatanaStickDismissed then table.clear(FUI._KatanaStickDismissed) end
 	for _, tw in ipairs(activeWindowTweens) do _TR_SVC.SafeCancelTween(tw) _TR_SVC.SafeDestroy(tw) end
 	table.clear(activeWindowTweens)
@@ -22847,7 +23212,7 @@ FUI.SetupTab13_Macro = function()
 	local heldKeys = {}
 	local heldMouse = {}
 
-	CreateSectionHeader(Tab13, "1. Macro Recorder (Keyboard + Mouse Clicks)", 1)
+	CreateSectionHeader(Tab13, "Macro Recorder", 1)
 	local RecCard = CreateCard(Tab13, 128, 2)
 	local recNameBox = Instance.new("TextBox", RecCard)
 	recNameBox.Size = UDim2.new(0.56, -12, 0, 30)
@@ -22915,7 +23280,7 @@ FUI.SetupTab13_Macro = function()
 	local macroStatusLbl = MakeLabel(RecCard, UDim2.new(1, -20, 0, 26), UDim2.fromOffset(10, 86), "Idle — Click Record to capture keyboard & mouse clicks. Press [F8] anytime to stop.", Enum.Font.GothamSemibold, 10, "TextSecondary", Enum.TextXAlignment.Left)
 	macroStatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
 
-	CreateSectionHeader(Tab13, "2. Saved Macros (This Game vs All Macros)", 3)
+	CreateSectionHeader(Tab13, "Saved Macros", 3)
 	local ScopeCard = CreateCard(Tab13, 44, 4)
 	local scopeThisBtn = MakeButton(ScopeCard, UDim2.new(0.5, -12, 0, 28), UDim2.new(0, 8, 0.5, -14), "This Game Only", "Accent", 11)
 	local scopeAllBtn = MakeButton(ScopeCard, UDim2.new(0.5, -12, 0, 28), UDim2.new(0.5, 4, 0.5, -14), "All Saved Macros", "PanelBg", 11)
@@ -23212,6 +23577,12 @@ FUI.SoftResetAll = function()
 	Config.InfiniteJump = false
 	Config.MasterUtilityEnabled = false
 	Config.CameraOverrideMode = "Free / Unlocked"
+	if FUI.StopKatanaSequence then pcall(FUI.StopKatanaSequence, "Soft Reset") end
+	if FUI.StopKatanaTpAction then pcall(FUI.StopKatanaTpAction, "Soft Reset") end
+	if SetStickTarget then pcall(SetStickTarget, nil) end
+	if StopFling then pcall(StopFling) end
+	if StopAutoShootFiring then pcall(StopAutoShootFiring) end
+	if FUI.StopMacroPlayback then pcall(FUI.StopMacroPlayback) end
 	if stopFreecam then pcall(stopFreecam) end
 	if SetSpectateTarget then pcall(SetSpectateTarget, nil) end
 	if stopFlight then pcall(stopFlight) end
@@ -23221,13 +23592,13 @@ FUI.SoftResetAll = function()
 		pcall(FUI.RestoreFpsBooster)
 	end
 	local resetToggleNames = {
-		"Fullbright Lighting Mode (No Shadows + Max Illumination)",
-		"Remove Fog (Clear Legacy Fog & Atmosphere Haze)",
-		"FPS Booster & Potato Mode (Lowers Textures/Particles/Shadows)",
-		"Noclip Mode (Disable Character CanCollide)",
-		"Speed-Synced Spider Climb (Climb Walls at Character WalkSpeed)",
-		"Infinite Jump (Jump Continuously Mid-Air Without Ground Touch)",
-		"Master Utility Switch (Enable WalkSpeed & JumpPower)"
+		"Fullbright Lighting",
+		"Remove Fog",
+		"FPS Booster (Low Graphics)",
+		"Noclip (Walk Through Walls)",
+		"Wall Climb",
+		"Infinite Jump",
+		"Custom Speed & Jump"
 	}
 	for _, tName in ipairs(resetToggleNames) do
 		local setter = FUI.ToggleHandles and FUI.ToggleHandles[tName]
