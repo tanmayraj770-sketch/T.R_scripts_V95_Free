@@ -139,7 +139,7 @@ local CONFIG_FILENAME = "TRScripts_Config_V100.json" local FALLBACK_FILES = {
 		CountdownBypass = false, AntiAFK = true, InstantPrompt = false, ESPEnabled = false,
 		FullbrightEnabled = false, NoFogEnabled = false, CameraOverrideMode = "Free / Unlocked", LockedTime = nil,
 		FpsBoosterEnabled = false, TelemetryHudEnabled = false, TelemetryHudLocked = false,
-		TelemetryHudWidth = 248, TelemetryHudHeight = 114, WaypointScope = "ThisGame", WaypointBeaconsEnabled = false, ToggleNotifsEnabled = true, RadialWheelEnabled = true, RadialWheelKeybind = "V", RadialWheelScale = 100, FocusPowerSaverEnabled = true, GuiToggleKeybind = "X", EmergencyStopKeybind = "P", ZoomBinocularsEnabled = true, ZoomKeybind = "B", ZoomTargetFOV = 20, EmoteWalkEnabled = false, EmoteSpeed = 10, EmoteAutoReload = false, MacroScope = "ThisGame" }, Waypoints = {
+		TelemetryHudWidth = 248, TelemetryHudHeight = 114, WaypointScope = "ThisGame", WaypointBeaconsEnabled = false, ToggleNotifsEnabled = true, RadialWheelEnabled = true, RadialWheelKeybind = "V", RadialWheelScale = 100, FocusPowerSaverEnabled = true, GuiToggleKeybind = "X", EmergencyStopKeybind = "P", AnimationsEnabled = true, AnimationQuality = "Ultra", AnimationSpeed = 100, AnimSpringEnabled = true, AnimHoverEnabled = true, AnimTransitionsEnabled = true, AnimDecorativeEnabled = true, ReducedMotion = false, ZoomBinocularsEnabled = true, ZoomKeybind = "B", ZoomTargetFOV = 20, EmoteWalkEnabled = false, EmoteSpeed = 10, EmoteAutoReload = false, MacroScope = "ThisGame" }, Waypoints = {
 		{ Name = "Spawn Point", X = 0, Y = 50, Z = 0, Keybind = "None", PlaceId = 0 } }, RadarKeybinds = {}, RadarStickKeybinds = {}, KatanaSeqKeybinds = {},
 	ExecutorTabs = {
 		{ Name = "Script 1", Code = "print('T.R Scripts V95 Ready!')" } },
@@ -431,7 +431,46 @@ FUI.TI = {
 	TpExpand = TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 }
 FUI.ToggleHandles = {}
-FUI.SafeTween = function(inst, info, props)
+FUI.RebuildAnimationPresets = function()
+	local speedPct = math.clamp(tonumber(Config.AnimationSpeed) or 100, 50, 200)
+	local qual = tostring(Config.AnimationQuality or "Ultra")
+	local reduced = (Config.ReducedMotion == true)
+	local useSpring = (Config.AnimSpringEnabled ~= false) and (not reduced) and (qual ~= "Low")
+	local m = 100 / speedPct
+	if reduced then m = m * 0.55
+	elseif qual == "Low" then m = m * 0.65
+	elseif qual == "Medium" then m = m * 0.85 end
+	local function d(base) return math.clamp(base * m, 0.03, 1.5) end
+	local springStyle = useSpring and Enum.EasingStyle.Back or Enum.EasingStyle.Quint
+	FUI.TI.HoverIn = TweenInfo.new(d(0.11), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	FUI.TI.HoverOut = TweenInfo.new(d(0.15), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	FUI.TI.Theme = TweenInfo.new(d(0.24), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	FUI.TI.Press = TweenInfo.new(d(0.07), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	FUI.TI.Release = TweenInfo.new(d(0.26), springStyle, Enum.EasingDirection.Out)
+	FUI.TI.Click = TweenInfo.new(d(0.28), springStyle, Enum.EasingDirection.Out)
+	FUI.TI.State = TweenInfo.new(d(0.20), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	FUI.TI.Dot = TweenInfo.new(d(0.24), springStyle, Enum.EasingDirection.Out)
+	FUI.TI.Ripple = TweenInfo.new(d(0.38), Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+	FUI.TI.TagPop = TweenInfo.new(d(0.24), springStyle, Enum.EasingDirection.Out)
+	FUI.TI.LoaderBar = TweenInfo.new(d(0.20), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	FUI.TI.TabBtn = TweenInfo.new(d(0.20), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	FUI.TI.TabPage = TweenInfo.new(d(0.24), Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+	FUI.TI.CardHover = TweenInfo.new(d(0.13), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	FUI.TI.ToggleKnob = TweenInfo.new(d(0.22), springStyle, Enum.EasingDirection.Out)
+	FUI.TI.SliderSet = TweenInfo.new(d(0.14), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	FUI.TI.NotifIn = TweenInfo.new(d(0.28), springStyle, Enum.EasingDirection.Out)
+	FUI.TI.NotifRefresh = TweenInfo.new(d(0.20), springStyle, Enum.EasingDirection.Out)
+	FUI.TI.NotifOut = TweenInfo.new(d(0.19), Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+	FUI.TI.NotifScaleOut = TweenInfo.new(d(0.19), Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+	FUI.TI.ModalPop = TweenInfo.new(d(0.24), springStyle, Enum.EasingDirection.Out)
+	FUI.TI.WheelOut = TweenInfo.new(d(0.14), Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+	FUI.TI.TpProg = TweenInfo.new(d(0.10), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	FUI.TI.TpExpand = TweenInfo.new(d(0.22), Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+	FUI.TI.InputFocus = TweenInfo.new(d(0.14), Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+end
+FUI.RebuildAnimationPresets()
+
+FUI.SafeTween = function(inst, info, props, category)
 	if not inst or not inst.Parent then return nil end
 	local bucket = FUI._ActiveTweens[inst]
 	if not bucket then
@@ -445,7 +484,12 @@ FUI.SafeTween = function(inst, info, props)
 			_TR_SVC.SafeCancelTween(prev)
 		end
 	end
-	if Config.GuiPerfMode == "Eco" then
+	local skipAnim = (Config.GuiPerfMode == "Eco")
+		or (Config.AnimationsEnabled == false)
+		or (category == "hover" and Config.AnimHoverEnabled == false)
+		or (category == "transition" and Config.AnimTransitionsEnabled == false)
+		or (category == "decorative" and (Config.AnimDecorativeEnabled == false or Config.ReducedMotion == true))
+	if skipAnim then
 		for k, v in pairs(props) do
 			bucket[k] = nil
 			pcall(function() inst[k] = v end)
@@ -474,6 +518,38 @@ FUI.SafeTween = function(inst, info, props)
 	end)
 	tw:Play()
 	return tw
+end
+
+FUI.AttachTextBoxMotion = function(tb)
+	if not tb or not tb:IsA("TextBox") or tb:GetAttribute("_TRInputAnimAttached") then return tb end
+	tb:SetAttribute("_TRInputAnimAttached", true)
+	local st = tb:FindFirstChildOfClass("UIStroke")
+	if not st then
+		st = Instance.new("UIStroke")
+		st.Thickness = 1
+		st.Transparency = 0.58
+		st.Parent = tb
+		RegisterThemeObject(st, "Color", "Stroke")
+	end
+	local sc = tb:FindFirstChildOfClass("UIScale")
+	if not sc then
+		sc = Instance.new("UIScale")
+		sc.Scale = 1
+		sc.Parent = tb
+	end
+	tb.Focused:Connect(function()
+		local th = GetTheme()
+		FUI.SafeTween(st, FUI.TI.InputFocus, { Color = th.Accent, Thickness = 1.65, Transparency = 0.08 }, "hover")
+		if Config.AnimHoverEnabled ~= false and not Config.ReducedMotion then
+			FUI.SafeTween(sc, FUI.TI.InputFocus, { Scale = 1.014 }, "hover")
+		end
+	end)
+	tb.FocusLost:Connect(function()
+		local th = GetTheme()
+		FUI.SafeTween(st, FUI.TI.HoverOut, { Color = th.Stroke, Thickness = 1.0, Transparency = 0.58 }, "hover")
+		FUI.SafeTween(sc, FUI.TI.HoverOut, { Scale = 1.0 }, "hover")
+	end)
+	return tb
 end
 local DEFAULT_ROBLOX_GRAY = Color3.fromRGB(163, 162, 165)
 
@@ -576,9 +652,9 @@ FUI.AttachSpringAndRipple = function(b)
 	end
 	local hovering, focused, pressing = false, false, false
 	local function settle()
-		if Config.GuiPerfMode == "Eco" then sc.Scale = 1 return end
-		local engaged = hovering or focused
-		local target = pressing and 0.975 or (engaged and 1.018 or 1)
+		if Config.GuiPerfMode == "Eco" or Config.AnimationsEnabled == false then sc.Scale = 1 return end
+		local engaged = (hovering or focused) and (Config.AnimHoverEnabled ~= false)
+		local target = pressing and (Config.ReducedMotion and 0.988 or 0.972) or (engaged and (Config.ReducedMotion and 1.006 or 1.02) or 1)
 		FUI.SafeTween(sc, pressing and FUI.TI.Press or FUI.TI.Release, { Scale = target })
 	end
 	b.MouseEnter:Connect(function() hovering = true settle() end)
@@ -587,10 +663,10 @@ FUI.AttachSpringAndRipple = function(b)
 	b.SelectionLost:Connect(function() focused = false pressing = false settle() end)
 	b.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-			if Config.GuiPerfMode == "Eco" then return end
+			if Config.GuiPerfMode == "Eco" or Config.AnimationsEnabled == false then return end
 			pressing = true
 			settle()
-			if Config.GuiPerfMode == "Balanced" then return end
+			if Config.GuiPerfMode == "Balanced" or Config.AnimDecorativeEnabled == false or Config.ReducedMotion == true or Config.AnimationQuality == "Low" then return end
 			pcall(function()
 				local clip = b:FindFirstChild("_TRRippleClip")
 				if not clip then
@@ -2806,7 +2882,7 @@ do
 		local hudVis = (FUI.TelemetryHudFrame ~= nil and FUI.TelemetryHudFrame.Visible == true)
 		if not menuVis and not pillVis and not sqVis and not hudVis then return end
 		local perfMode = Config.GuiPerfMode or "Ultra"
-		if perfMode == "Eco" then return end
+		if perfMode == "Eco" or Config.AnimationsEnabled == false or Config.AnimDecorativeEnabled == false or Config.ReducedMotion == true or Config.AnimationQuality == "Low" then return end
 		local now = os.clock()
 		local isLite = (Config.FpsBoosterEnabled == true or perfMode == "Balanced")
 		if isLite then
@@ -4686,9 +4762,18 @@ FUI.QuickSearchClearBtn.MouseButton1Click:Connect(function()
 	FUI.ApplySearchFilter()
 end)
 
+FUI._TabOrderMap = FUI._TabOrderMap or {}
+FUI._TabScrollPos = FUI._TabScrollPos or {}
 FUI.SwitchToTab = function(tabName)
 	if not Tabs[tabName] then return end
-	local changed = (ActiveTabName ~= tabName)
+	local prevTab = ActiveTabName
+	local changed = (prevTab ~= tabName)
+	if changed and prevTab and Tabs[prevTab] and Tabs[prevTab].Page then
+		FUI._TabScrollPos[prevTab] = Tabs[prevTab].Page.CanvasPosition
+	end
+	local prevOrd = (prevTab and FUI._TabOrderMap[prevTab]) or 1
+	local newOrd = FUI._TabOrderMap[tabName] or 1
+	local slideDir = (newOrd >= prevOrd) and 1 or -1
 	ActiveTabName = tabName
 	if FUI.QuickSearchInput and FUI.QuickSearchInput.Text ~= "" then
 		FUI.QuickSearchInput.Text = ""
@@ -4701,18 +4786,26 @@ FUI.SwitchToTab = function(tabName)
 		FUI.SafeTween(data.Button, FUI.TI.TabBtn, {
 			BackgroundColor3 = isAct and theme.Accent or theme.CardBg,
 			BackgroundTransparency = isAct and 0.02 or 0.22
-		})
+		}, "transition")
 		if data.Indicator then
 			FUI.SafeTween(data.Indicator, FUI.TI.Dot, {
-				Size = isAct and UDim2.fromOffset(4, 20) or UDim2.fromOffset(0, 0),
+				Size = isAct and UDim2.fromOffset(4, 22) or UDim2.fromOffset(0, 0),
 				BackgroundColor3 = isAct and Color3.fromRGB(255, 255, 255) or theme.Accent
-			})
+			}, "transition")
 		end
 		if isAct and changed and data.Page then
-			data.Page.Position = UDim2.fromOffset(8, 56)
-			FUI.SafeTween(data.Page, FUI.TI.TabPage, {
-				Position = UDim2.fromOffset(8, 46)
-			})
+			if FUI._TabScrollPos[tabName] then
+				data.Page.CanvasPosition = FUI._TabScrollPos[tabName]
+			end
+			if Config.AnimationsEnabled ~= false and Config.AnimTransitionsEnabled ~= false and Config.GuiPerfMode ~= "Eco" then
+				local yOff = Config.ReducedMotion and (slideDir * 4) or (slideDir * 14)
+				data.Page.Position = UDim2.fromOffset(8, 46 + yOff)
+				FUI.SafeTween(data.Page, FUI.TI.TabPage, {
+					Position = UDim2.fromOffset(8, 46)
+				}, "transition")
+			else
+				data.Page.Position = UDim2.fromOffset(8, 46)
+			end
 		end
 	end
 	if tabName ~= "Avatar Changer" and genv._TR_StopAvatarHoverPreview then pcall(genv._TR_StopAvatarHoverPreview) end
@@ -4770,6 +4863,20 @@ local function CreateTab(tabName, iconText, order)
 	Page.AutomaticCanvasSize = Enum.AutomaticSize.Y Page.Visible = isFirst Page.Parent = ContentContainer
 	RegisterThemeObject(Page, "ScrollBarImageColor3", "Accent")
 	FUI.PageToTabName[Page] = tabName
+	FUI._TabOrderMap = FUI._TabOrderMap or {}
+	FUI._TabOrderMap[tabName] = order
+	Page.MouseEnter:Connect(function() if Config.AnimHoverEnabled ~= false then Page.ScrollBarThickness = 6 end end)
+	Page.MouseLeave:Connect(function() Page.ScrollBarThickness = 4 end)
+	TabBtn.MouseEnter:Connect(function()
+		if ActiveTabName ~= tabName then
+			FUI.SafeTween(TabBtn, FUI.TI.HoverIn, { BackgroundTransparency = 0.08 }, "hover")
+		end
+	end)
+	TabBtn.MouseLeave:Connect(function()
+		if ActiveTabName ~= tabName then
+			FUI.SafeTween(TabBtn, FUI.TI.HoverOut, { BackgroundTransparency = 0.22 }, "hover")
+		end
+	end)
 	local PageLayout = Instance.new("UIListLayout") PageLayout.Padding = UDim.new(0, 8)
 	PageLayout.SortOrder = Enum.SortOrder.LayoutOrder PageLayout.Parent = Page
 	local PagePad = Instance.new("UIPadding") PagePad.PaddingTop = UDim.new(0, 4)
@@ -4801,16 +4908,17 @@ local function CreateCard(parent, height, order)
 	AddCorner(Card, 8) local Stroke = Instance.new("UIStroke") Stroke.Thickness = 1
 	Stroke.Transparency = 0.6 Stroke.Parent = Card RegisterThemeObject(Stroke, "Color", "Stroke")
 	Card.MouseEnter:Connect(function()
+		if Config.AnimHoverEnabled == false then return end
 		local curD = Config.GuiDesign or "Default"
 		local th = GetTheme()
 		local hoverTrans = (curD == "CyberHud" and 0.0) or (curD == "LiquidGlass" and 0.06) or 0.16
-		FUI.SafeTween(Stroke, FUI.TI.CardHover, { Transparency = hoverTrans, Thickness = 1.45, Color = th.Accent })
+		FUI.SafeTween(Stroke, FUI.TI.CardHover, { Transparency = hoverTrans, Thickness = 1.45, Color = th.Accent }, "hover")
 	end)
 	Card.MouseLeave:Connect(function()
 		local curD = Config.GuiDesign or "Default"
 		local th = GetTheme()
 		local restTrans = (curD == "CyberHud" and 0.04) or (curD == "LiquidGlass" and 0.24) or 0.60
-		FUI.SafeTween(Stroke, FUI.TI.HoverOut, { Transparency = restTrans, Thickness = 1.0, Color = th.Stroke })
+		FUI.SafeTween(Stroke, FUI.TI.HoverOut, { Transparency = restTrans, Thickness = 1.0, Color = th.Stroke }, "hover")
 	end)
 	return Card
 end local RightNotifHolder = Instance.new("Frame")
@@ -5483,8 +5591,20 @@ local function CreateSlider(parent, labelText, minVal, maxVal, initialVal, order
 	local ThumbStroke = Instance.new("UIStroke", Thumb)
 	ThumbStroke.Thickness = 2
 	RegisterThemeObject(ThumbStroke, "Color", "Accent")
+	local valScale = Instance.new("UIScale", ValueLabel)
+	valScale.Scale = 1
 	local sliding = false
 	local lastVal = initialVal
+	BarBg.MouseEnter:Connect(function()
+		if not sliding and Config.AnimHoverEnabled ~= false then
+			FUI.SafeTween(Thumb, FUI.TI.HoverIn, { Size = UDim2.fromOffset(19, 19) }, "hover")
+		end
+	end)
+	BarBg.MouseLeave:Connect(function()
+		if not sliding then
+			FUI.SafeTween(Thumb, FUI.TI.HoverOut, { Size = UDim2.fromOffset(16, 16) }, "hover")
+		end
+	end)
 	local function UpdateFromInput(inputPosX)
 		local relX = math.clamp(inputPosX - BarBg.AbsolutePosition.X, 0, BarBg.AbsoluteSize.X)
 		local alpha = (BarBg.AbsoluteSize.X > 0) and (relX / BarBg.AbsoluteSize.X) or 0
@@ -5493,6 +5613,10 @@ local function CreateSlider(parent, labelText, minVal, maxVal, initialVal, order
 		if value ~= lastVal then
 			lastVal = value
 			ValueLabel.Text = tostring(value)
+			if Config.AnimationsEnabled ~= false and not Config.ReducedMotion and Config.GuiPerfMode ~= "Eco" then
+				valScale.Scale = 1.12
+				FUI.SafeTween(valScale, FUI.TI.SliderSet, { Scale = 1.0 })
+			end
 			if callback then pcall(callback, value) end
 		end
 	end
@@ -5866,6 +5990,145 @@ for idx, animOpt in ipairs(AnimOptions) do
 	end)
 end
 RefreshAnimButtons()
+
+do
+	local AnimSettingsCard = CreateCard(Tab1_Dashboard, 0, 0)
+	AnimSettingsCard.AutomaticSize = Enum.AutomaticSize.Y
+	local asPad = Instance.new("UIPadding", AnimSettingsCard)
+	asPad.PaddingTop = UDim.new(0, 8) asPad.PaddingBottom = UDim.new(0, 8)
+	asPad.PaddingLeft = UDim.new(0, 8) asPad.PaddingRight = UDim.new(0, 8)
+	local asLayout = Instance.new("UIListLayout", AnimSettingsCard)
+	asLayout.Padding = UDim.new(0, 6)
+	asLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+	local asHeaderRow = Instance.new("Frame", AnimSettingsCard)
+	asHeaderRow.LayoutOrder = 1
+	asHeaderRow.Size = UDim2.new(1, 0, 0, 28)
+	asHeaderRow.BackgroundTransparency = 1
+	local animMasterBtn = MakeButton(asHeaderRow, UDim2.new(0.68, -4, 0, 28), UDim2.fromOffset(0, 0), "Animations: ON", "Accent", 11)
+	local animResetBtn = MakeButton(asHeaderRow, UDim2.new(0.32, 0, 0, 28), UDim2.new(0.68, 4, 0, 0), "Reset Defaults", "PanelBg", 10)
+
+	-- Quality Row: Low | Medium | High | Ultra
+	local qualRow = Instance.new("Frame", AnimSettingsCard)
+	qualRow.LayoutOrder = 2
+	qualRow.Size = UDim2.new(1, 0, 0, 28)
+	qualRow.BackgroundTransparency = 1
+	local qualGrid = Instance.new("UIGridLayout", qualRow)
+	qualGrid.CellSize = UDim2.new(0.25, -4, 0, 26)
+	qualGrid.CellPadding = UDim2.fromOffset(5, 0)
+	qualGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	local qualBtns = {}
+	for qi, qName in ipairs({ "Low", "Medium", "High", "Ultra" }) do
+		local qb = Instance.new("TextButton", qualRow)
+		qb.LayoutOrder = qi qb.Font = Enum.Font.GothamBold qb.TextSize = 11 qb.Text = qName
+		AddCorner(qb, 6) FUI.AttachSpringAndRipple(qb)
+		qualBtns[qName] = qb
+	end
+
+	-- Feature Chips Grid (Spring | Hover | Transitions | Decorative | Reduced Motion)
+	local chipRow = Instance.new("Frame", AnimSettingsCard)
+	chipRow.LayoutOrder = 3
+	chipRow.Size = UDim2.new(1, 0, 0, 58)
+	chipRow.BackgroundTransparency = 1
+	local chipGrid = Instance.new("UIGridLayout", chipRow)
+	chipGrid.CellSize = UDim2.new(0.333, -4, 0, 26)
+	chipGrid.CellPadding = UDim2.fromOffset(5, 5)
+	chipGrid.SortOrder = Enum.SortOrder.LayoutOrder
+
+	local chipSpecs = {
+		{ Key = "AnimSpringEnabled", Label = "Spring", Default = true },
+		{ Key = "AnimHoverEnabled", Label = "Hover FX", Default = true },
+		{ Key = "AnimTransitionsEnabled", Label = "Transitions", Default = true },
+		{ Key = "AnimDecorativeEnabled", Label = "Decorative", Default = true },
+		{ Key = "ReducedMotion", Label = "Reduced Motion", Default = false },
+	}
+	local chipBtns = {}
+	for ci, cs in ipairs(chipSpecs) do
+		local cb = Instance.new("TextButton", chipRow)
+		cb.LayoutOrder = ci cb.Font = Enum.Font.GothamBold cb.TextSize = 10
+		AddCorner(cb, 6) FUI.AttachSpringAndRipple(cb)
+		chipBtns[cs.Key] = cb
+	end
+
+	-- Speed Row (50% - 200%)
+	local speedRow = Instance.new("Frame", AnimSettingsCard)
+	speedRow.LayoutOrder = 4
+	speedRow.Size = UDim2.new(1, 0, 0, 28)
+	speedRow.BackgroundTransparency = 1
+	local speedLbl = MakeLabel(speedRow, UDim2.new(0.46, -4, 1, 0), UDim2.fromOffset(2, 0), "Animation Speed: 100%", Enum.Font.GothamSemibold, 11, "TextPrimary", Enum.TextXAlignment.Left)
+	local spdSlowBtn = MakeButton(speedRow, UDim2.new(0.18, -3, 0, 26), UDim2.new(0.46, 0, 0, 1), "0.75x", "PanelBg", 10)
+	local spdNormBtn = MakeButton(speedRow, UDim2.new(0.18, -3, 0, 26), UDim2.new(0.64, 2, 0, 1), "1.0x", "Accent", 10)
+	local spdFastBtn = MakeButton(speedRow, UDim2.new(0.18, -2, 0, 26), UDim2.new(0.82, 4, 0, 1), "1.5x", "PanelBg", 10)
+
+	local function refreshAnimSettingsUI()
+		local th = GetTheme()
+		local enabled = (Config.AnimationsEnabled ~= false)
+		animMasterBtn.Text = enabled and "Animations: ON" or "Animations: OFF"
+		FUI.TweenButtonState(animMasterBtn, enabled and th.Accent or th.PanelBg, enabled and Color3.fromRGB(245, 245, 250) or th.TextPrimary, enabled)
+		local curQ = tostring(Config.AnimationQuality or "Ultra")
+		for qName, qb in pairs(qualBtns) do
+			local act = (qName == curQ)
+			FUI.TweenButtonState(qb, act and th.Accent or th.PanelBg, act and Color3.fromRGB(245, 245, 250) or th.TextPrimary, act)
+		end
+		for _, cs in ipairs(chipSpecs) do
+			local isOn = (Config[cs.Key] == nil) and cs.Default or (Config[cs.Key] == true)
+			local cb = chipBtns[cs.Key]
+			cb.Text = cs.Label .. (isOn and ": ON" or ": OFF")
+			FUI.TweenButtonState(cb, isOn and th.Accent or th.PanelBg, isOn and Color3.fromRGB(245, 245, 250) or th.TextPrimary, isOn)
+		end
+		local spd = math.clamp(tonumber(Config.AnimationSpeed) or 100, 50, 200)
+		speedLbl.Text = string.format("Animation Speed: %d%% (%.2fx)", spd, spd / 100)
+		FUI.TweenButtonState(spdSlowBtn, spd <= 80 and th.Accent or th.PanelBg, spd <= 80 and Color3.fromRGB(245, 245, 250) or th.TextPrimary, spd <= 80)
+		FUI.TweenButtonState(spdNormBtn, (spd > 80 and spd < 130) and th.Accent or th.PanelBg, (spd > 80 and spd < 130) and Color3.fromRGB(245, 245, 250) or th.TextPrimary, (spd > 80 and spd < 130))
+		FUI.TweenButtonState(spdFastBtn, spd >= 130 and th.Accent or th.PanelBg, spd >= 130 and Color3.fromRGB(245, 245, 250) or th.TextPrimary, spd >= 130)
+	end
+
+	local function commitAnimSettings()
+		FUI.RebuildAnimationPresets()
+		refreshAnimSettingsUI()
+		SaveConfig(false)
+	end
+
+	animMasterBtn.MouseButton1Click:Connect(function()
+		Config.AnimationsEnabled = not (Config.AnimationsEnabled ~= false)
+		savedConfig.Settings.AnimationsEnabled = Config.AnimationsEnabled
+		commitAnimSettings()
+	end)
+	for qName, qb in pairs(qualBtns) do
+		qb.MouseButton1Click:Connect(function()
+			Config.AnimationQuality = qName
+			savedConfig.Settings.AnimationQuality = qName
+			commitAnimSettings()
+		end)
+	end
+	for _, cs in ipairs(chipSpecs) do
+		chipBtns[cs.Key].MouseButton1Click:Connect(function()
+			local cur = (Config[cs.Key] == nil) and cs.Default or (Config[cs.Key] == true)
+			Config[cs.Key] = not cur
+			savedConfig.Settings[cs.Key] = not cur
+			commitAnimSettings()
+		end)
+	end
+	spdSlowBtn.MouseButton1Click:Connect(function() Config.AnimationSpeed = 75 savedConfig.Settings.AnimationSpeed = 75 commitAnimSettings() end)
+	spdNormBtn.MouseButton1Click:Connect(function() Config.AnimationSpeed = 100 savedConfig.Settings.AnimationSpeed = 100 commitAnimSettings() end)
+	spdFastBtn.MouseButton1Click:Connect(function() Config.AnimationSpeed = 150 savedConfig.Settings.AnimationSpeed = 150 commitAnimSettings() end)
+	animResetBtn.MouseButton1Click:Connect(function()
+		Config.AnimationsEnabled = true savedConfig.Settings.AnimationsEnabled = true
+		Config.AnimationQuality = "Ultra" savedConfig.Settings.AnimationQuality = "Ultra"
+		Config.AnimationSpeed = 100 savedConfig.Settings.AnimationSpeed = 100
+		Config.AnimSpringEnabled = true savedConfig.Settings.AnimSpringEnabled = true
+		Config.AnimHoverEnabled = true savedConfig.Settings.AnimHoverEnabled = true
+		Config.AnimTransitionsEnabled = true savedConfig.Settings.AnimTransitionsEnabled = true
+		Config.AnimDecorativeEnabled = true savedConfig.Settings.AnimDecorativeEnabled = true
+		Config.ReducedMotion = false savedConfig.Settings.ReducedMotion = false
+		commitAnimSettings()
+	end)
+	table.insert(ThemeObjects.CustomCallbacks, refreshAnimSettingsUI)
+	if FUI.RegisterSearchFunction then
+		FUI.RegisterSearchFunction("Animation Settings (Quality, Speed, Spring & Reduced Motion)", "Appearance & HUD", AnimSettingsCard, nil, nil, "animation speed spring hover transitions decorative reduced motion quality")
+	end
+	refreshAnimSettingsUI()
+end
 CreateSectionHeader(Tab1_Dashboard, "Interface Performance", 1)
 local GuiPerfCard = CreateCard(Tab1_Dashboard, 0, 2)
 GuiPerfCard.AutomaticSize = Enum.AutomaticSize.Y
@@ -11853,11 +12116,23 @@ FUI.CreateFavoriteStarButton(TargetAimbotCard, "2. Target Specific Player Aimbot
 
 		dropHeaderBtn.MouseButton1Click:Connect(function()
 			seqState.DropdownOpen = not seqState.DropdownOpen
-			seqBody.Visible = seqState.DropdownOpen
 			if seqState.DropdownOpen then
+				seqBody.Visible = true
 				refreshKatanaSeqList()
+				seqScroll.Size = UDim2.new(1, 0, 0, 0)
+				FUI.SafeTween(seqScroll, FUI.TI.TpExpand, { Size = UDim2.new(1, 0, 0, 210) }, "transition")
 			else
 				refreshSeqHeaderAndControls()
+				local closeTw = FUI.SafeTween(seqScroll, FUI.TI.TpExpand, { Size = UDim2.new(1, 0, 0, 0) }, "transition")
+				if closeTw then
+					closeTw.Completed:Once(function()
+						if not seqState.DropdownOpen and seqBody and seqBody.Parent then
+							seqBody.Visible = false
+						end
+					end)
+				else
+					seqBody.Visible = false
+				end
 			end
 		end)
 
@@ -23182,8 +23457,15 @@ pcall(function()
 	for _, desc in ipairs(ScreenGui:GetDescendants()) do
 		if (desc:IsA("TextButton") or desc:IsA("ImageButton")) and desc.BackgroundTransparency < 0.99 and desc.BackgroundColor3 == DEFAULT_ROBLOX_GRAY then
 			desc.BackgroundColor3 = activeTh.PanelBg
+		elseif desc:IsA("TextBox") and FUI.AttachTextBoxMotion then
+			pcall(FUI.AttachTextBoxMotion, desc)
 		end
 	end
+	table.insert(Connections, ScreenGui.DescendantAdded:Connect(function(desc)
+		if desc:IsA("TextBox") and FUI.AttachTextBoxMotion then
+			pcall(FUI.AttachTextBoxMotion, desc)
+		end
+	end))
 end)
 FUI.IsInitializing = false
 pcall(FUI.RefreshSearchCardsVisuals)
