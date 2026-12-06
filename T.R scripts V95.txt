@@ -130,7 +130,7 @@ local CONFIG_FILENAME = "TRScripts_Config_V100.json" local FALLBACK_FILES = {
 	"TRScripts_Config_V96.json", "TRScripts_Config_V95.json", "TRScripts_Config_V94.json",
 	"TRScripts_Config_V93.json", "TRScripts_Config_V92.json" } local DefaultConfig = { Settings = {
 		Theme = "Default", GuiDesign = "Default", GuiPerfMode = "Ultra", Animation = "Default", WindowWidth = 760, WindowHeight = 480, WalkSpeed = 18, JumpPower = 50, FOV = 70,
-		FlySpeed = 100, FlyKeybind = "E", FreecamSpeed = 60, FreecamKeybind = "C", MouseLockKeybind = "M", AimbotKeybind = "Q", AimbotKeyMode = "Toggle", AimbotBurstDurationMs = 1000, TargetAimbotKeybind = "T", AutoShootKeybind = "Z", AutoShootMode = "Aimbot", AimbotAutoShootKeybind = "None", AimbotAutoShootEnabled = false, AutoShootDelayMs = 25, ESPHealthBars = true, AimbotFOVRadius = 200,
+		FlySpeed = 100, FlyKeybind = "E", FreecamSpeed = 60, FreecamKeybind = "C", MouseLockKeybind = "None", AimbotKeybind = "Q", AimbotKeyMode = "Toggle", AimbotBurstDurationMs = 1000, TargetAimbotKeybind = "T", AutoShootKeybind = "Z", AutoShootMode = "Aimbot", AimbotAutoShootKeybind = "None", AimbotAutoShootEnabled = false, AutoShootDelayMs = 25, ESPHealthBars = true, AimbotFOVRadius = 200,
 		AimbotFOVCircleEnabled = true, AimbotEnabled = false, TargetAimbotEnabled = false, StrongLock = true, StickMode = "Back", AutoUnstickOnZeroHealth = true, WalkFadeGuiEnabled = true, OrbitRadius = 8, OrbitSpeed = 10, AntiKatanaEnabled = true, FloatingIconEnabled = true, FloatingIconLocked = false, MobileFloatStyle = "Pill", WallcheckEnabled = true,
 		AimbotTeamCheck = true, AutoShootEnabled = false, InfiniteJump = false, SpiderClimb = false,
 		ItemMagnetEnabled = false, ItemMagnetRadius = 60, AimPartName = "Head",
@@ -5770,7 +5770,8 @@ local function FindKeybindConflict(keyName, ignoreSlot)
 	if ignoreSlot ~= "EmergencyStop" and curEmergKey ~= "None" and curEmergKey == keyName then
 		return "Emergency Stop / Resume [" .. tostring(curEmergKey) .. "]"
 	end
-	if ignoreSlot ~= "MouseLock" and (Config.MouseLockKeybind or "M") == keyName then
+	local curMlKey = Config.MouseLockKeybind or "None"
+	if ignoreSlot ~= "MouseLock" and curMlKey ~= "None" and curMlKey == keyName then
 		return "Mouse Lock"
 	end
 	if ignoreSlot ~= "Flight" and (savedConfig.Settings.FlyKeybind or "E") == keyName then
@@ -6427,11 +6428,11 @@ local PerfCard = CreateCard(Tab1_Dashboard, 46, 8) PerfLabel = Instance.new("Tex
 PerfLabel.Size = UDim2.new(1, -24, 1, 0) PerfLabel.Position = UDim2.fromOffset(12, 0)
 PerfLabel.BackgroundTransparency = 1 PerfLabel.Font = Enum.Font.GothamSemibold PerfLabel.TextSize = 13
 PerfLabel.TextXAlignment = Enum.TextXAlignment.Left
-PerfLabel.Text = "FPS: --  |  Ping: -- ms  |  Mouse Lock [M]: OFF" PerfLabel.Parent = PerfCard
+PerfLabel.Text = "FPS: --  |  Ping: -- ms  |  Mouse Lock: OFF" PerfLabel.Parent = PerfCard
 RegisterThemeObject(PerfLabel, "TextColor3", "TextPrimary") CursorUnlockedOverride = false
 CreateSectionHeader(FUI.Tab_Controls, "Mouse Lock (Shift Lock)", 3)
 local MouseLockCard = CreateCard(FUI.Tab_Controls, 94, 4)
-FUI.CreateFavoriteStarButton(MouseLockCard, "Mouse Lock / Shift Lock [M]", UDim2.new(1, -30, 0, 13), UDim2.fromOffset(24, 24))
+FUI.CreateFavoriteStarButton(MouseLockCard, "Mouse Lock (Shift Lock)", UDim2.new(1, -30, 0, 13), UDim2.fromOffset(24, 24))
 local mouseLockToggleBtn = Instance.new("TextButton", MouseLockCard)
 mouseLockToggleBtn.Size = UDim2.new(0.5, -14, 0, 34)
 mouseLockToggleBtn.Position = UDim2.fromOffset(10, 10) mouseLockToggleBtn.Font = Enum.Font.GothamBold
@@ -6446,7 +6447,7 @@ RegisterThemeObject(mouseLockStatusLbl, "BackgroundColor3", "PanelBg")
 RegisterThemeObject(mouseLockStatusLbl, "TextColor3", "TextPrimary") AddCorner(mouseLockStatusLbl, 6)
 local mlKeyBindLabel = MakeLabel(MouseLockCard, UDim2.new(0.38, -10, 0, 30), UDim2.fromOffset(10, 52), "Shortcut Key:", Enum.Font.GothamSemibold, 12, "TextPrimary", Enum.TextXAlignment.Left)
 mlKeyBindLabel.TextTruncate = Enum.TextTruncate.AtEnd
-local mouseLockKeyAssignBtn = MakeButton(MouseLockCard, UDim2.new(0.36, -6, 0, 30), UDim2.new(0.38, 4, 0, 52), "Bind Key: [M]", "PanelBg", 11)
+local mouseLockKeyAssignBtn = MakeButton(MouseLockCard, UDim2.new(0.36, -6, 0, 30), UDim2.new(0.38, 4, 0, 52), "Bind Key: [None]", "PanelBg", 11)
 local mouseLockKeyDeleteBtn = Instance.new("TextButton", MouseLockCard)
 mouseLockKeyDeleteBtn.Size = UDim2.new(0.26, -14, 0, 30)
 mouseLockKeyDeleteBtn.Position = UDim2.new(0.74, 4, 0, 52)
@@ -6462,9 +6463,9 @@ RefreshMouseLockUI = function() local k = Config.MouseLockKeybind or "None"
 	mouseLockStatusLbl.Text = CursorUnlockedOverride and "Shift Lock: ACTIVE" or "Shift Lock: INACTIVE" end
 if FUI.RegisterSearchFunction then
 	FUI.RegisterSearchFunction({
-		Name = "Mouse Lock / Shift Lock [M]",
-		TabName = "Appearance & HUD",
-		Keywords = "mouse lock shift lock cursor center m",
+		Name = "Mouse Lock (Shift Lock)",
+		TabName = "Controls & Keys",
+		Keywords = "mouse lock shift lock cursor center keybind",
 		Priority = 10,
 		GetState = function() return CursorUnlockedOverride == true end,
 		Toggle = function() if SetMouseLockState then SetMouseLockState(not CursorUnlockedOverride) end end
@@ -6528,10 +6529,34 @@ SetMouseLockState = function(newState) local prevML = CursorUnlockedOverride Cur
 			if hum then hum.AutoRotate = true hum.CameraOffset = V3_ZERO end end) end end
 mouseLockToggleBtn.MouseButton1Click:Connect(function() SetMouseLockState(not CursorUnlockedOverride)
 end) mouseLockKeyAssignBtn.MouseButton1Click:Connect(function()
-	mouseLockKeyAssignBtn.Text = "[Key / Del]" ActiveKeybindCaptureCallback = function(keyName)
-		TryAssignUniqueKeybind(keyName, "MouseLock", function(val) Config.MouseLockKeybind = val end, RefreshMouseLockUI, mouseLockKeyAssignBtn) end end)
-mouseLockKeyDeleteBtn.MouseButton1Click:Connect(function() Config.MouseLockKeybind = "None"
-	ActiveKeybindCaptureCallback = nil RefreshMouseLockUI() SaveConfig(false) end) RefreshMouseLockUI()
+	mouseLockKeyAssignBtn.Text = "[Press Key]"
+	ActiveKeybindCaptureCallback = function(keyName)
+		TryAssignUniqueKeybind(keyName, "MouseLock", function(val)
+			Config.MouseLockKeybind = val
+			savedConfig.Settings.MouseLockKeybind = val
+		end, function()
+			RefreshMouseLockUI()
+			if FUI.RefreshMasterKeybindPanel then pcall(FUI.RefreshMasterKeybindPanel) end
+		end, mouseLockKeyAssignBtn)
+	end
+end)
+mouseLockKeyAssignBtn.MouseButton2Click:Connect(function()
+	Config.MouseLockKeybind = "None"
+	savedConfig.Settings.MouseLockKeybind = "None"
+	ActiveKeybindCaptureCallback = nil
+	RefreshMouseLockUI()
+	if FUI.RefreshMasterKeybindPanel then pcall(FUI.RefreshMasterKeybindPanel) end
+	SaveConfig(false)
+end)
+mouseLockKeyDeleteBtn.MouseButton1Click:Connect(function()
+	Config.MouseLockKeybind = "None"
+	savedConfig.Settings.MouseLockKeybind = "None"
+	ActiveKeybindCaptureCallback = nil
+	RefreshMouseLockUI()
+	if FUI.RefreshMasterKeybindPanel then pcall(FUI.RefreshMasterKeybindPanel) end
+	SaveConfig(false)
+end)
+RefreshMouseLockUI()
 local FloatPillToggleCtrl
 FloatPillToggleCtrl = CreateToggle(Tab1_Dashboard, "Floating Hub Button", isMobileDevice or (Config.FloatingIconEnabled ~= false), 10, function(state)
 	if isMobileDevice then
@@ -7264,7 +7289,7 @@ do
 	local keybindSpecs = {
 		{ Label = "GUI Minimize / Maximize", Slot = "MenuToggle", Key = "GuiToggleKeybind", Default = "X" },
 		{ Label = "Emergency Stop / Resume All", Slot = "EmergencyStop", Key = "EmergencyStopKeybind", Default = "P" },
-		{ Label = "Mouse Lock / Shift Lock", Slot = "MouseLock", Key = "MouseLockKeybind", Default = "M" },
+		{ Label = "Mouse Lock / Shift Lock", Slot = "MouseLock", Key = "MouseLockKeybind", Default = "None" },
 		{ Label = "Flight Toggle", Slot = "Flight", Key = "FlyKeybind", Default = "E" },
 		{ Label = "Freecam Explorer", Slot = "Freecam", Key = "FreecamKeybind", Default = "C" },
 		{ Label = "Normal Aimbot", Slot = "Aimbot", Key = "AimbotKeybind", Default = "Q" },
@@ -23209,7 +23234,7 @@ table.insert(Connections, UserInputService.InputBegan:Connect(function(input, gp
 		local emergKey = Config.EmergencyStopKeybind or "P"
 		if emergKey ~= "None" and keyName == emergKey and FUI.ToggleEmergencyStop then
 			pcall(FUI.ToggleEmergencyStop) return end
-		local mlKey = Config.MouseLockKeybind or "M"
+		local mlKey = Config.MouseLockKeybind or "None"
 		if mlKey ~= "None" and keyName == mlKey then SetMouseLockState(not CursorUnlockedOverride) return end
 		if gp then return end local aimKey = Config.AimbotKeybind or "Q"
 		if aimKey ~= "None" and keyName == aimKey then toggleAimbot() return end
