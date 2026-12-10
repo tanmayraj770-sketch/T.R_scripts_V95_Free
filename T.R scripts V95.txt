@@ -5,11 +5,9 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService") local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
-local okVU, VirtualUser = pcall(function() return game:GetService("VirtualUser") end)
-if not okVU then VirtualUser = nil end
+local VirtualUser do local ok, s = pcall(function() return game:GetService("VirtualUser") end) VirtualUser = ok and s or nil end
 local StarterGui = game:GetService("StarterGui")
-local okCG, CoreGui = pcall(function() return game:GetService("CoreGui") end)
-if not okCG then CoreGui = nil end
+local CoreGui do local ok, s = pcall(function() return game:GetService("CoreGui") end) CoreGui = ok and s or nil end
 local _TR_SVC = {
 	CAS = game:GetService("ContextActionService"),
 	VIM = nil,
@@ -20,6 +18,22 @@ local _TR_SVC = {
 	SafeDisconnect = function(conn) if conn ~= nil then pcall(conn.Disconnect, conn) end end,
 	SafeCancelTween = function(tw) if tw ~= nil then pcall(tw.Cancel, tw) end end,
 	SafeCancelThread = function(th) if th ~= nil then pcall(task.cancel, th) end end,
+	ConnectInputEnd = function(inputObj, onEnd)
+		if not inputObj then return nil end
+		local conn
+		conn = inputObj.Changed:Connect(function()
+			local st = inputObj.UserInputState
+			if st == Enum.UserInputState.End or st == Enum.UserInputState.Cancel then
+				if conn then pcall(conn.Disconnect, conn) conn = nil end
+				if onEnd then onEnd(st) end
+			end
+		end)
+		if inputObj.UserInputState == Enum.UserInputState.End or inputObj.UserInputState == Enum.UserInputState.Cancel then
+			if conn then pcall(conn.Disconnect, conn) conn = nil end
+			if onEnd then onEnd(inputObj.UserInputState) end
+		end
+		return conn
+	end,
 	SafeLookAt = function(origin, target, fallbackCF)
 		local delta = target - origin
 		local mag = delta.Magnitude
@@ -139,8 +153,8 @@ local CONFIG_FILENAME = "TRScripts_Config_V100.json" local FALLBACK_FILES = {
 		CountdownBypass = false, AntiAFK = true, InstantPrompt = false, ESPEnabled = false,
 		FullbrightEnabled = false, NoFogEnabled = false, CameraOverrideMode = "Free / Unlocked", LockedTime = nil,
 		FpsBoosterEnabled = false, TelemetryHudEnabled = false, TelemetryHudLocked = false,
-		TelemetryHudWidth = 248, TelemetryHudHeight = 114, WaypointScope = "ThisGame", WaypointBeaconsEnabled = false, ToggleNotifsEnabled = true, RadialWheelEnabled = true, RadialWheelKeybind = "V", RadialWheelScale = 100, FocusPowerSaverEnabled = true, GuiToggleKeybind = "X", EmergencyStopKeybind = "P", AnimationsEnabled = true, AnimationQuality = "Ultra", AnimationSpeed = 100, AnimSpringEnabled = true, AnimHoverEnabled = true, AnimTransitionsEnabled = true, AnimDecorativeEnabled = true, ReducedMotion = false, ZoomBinocularsEnabled = true, ZoomKeybind = "B", ZoomTargetFOV = 20, EmoteWalkEnabled = false, EmoteSpeed = 10, EmoteAutoReload = false, MacroScope = "ThisGame" }, Waypoints = {
-		{ Name = "Spawn Point", X = 0, Y = 50, Z = 0, Keybind = "None", PlaceId = 0 } }, RadarKeybinds = {}, RadarStickKeybinds = {}, KatanaSeqKeybinds = {},
+		TelemetryHudWidth = 248, TelemetryHudHeight = 114, WaypointScope = "ThisGame", WaypointBeaconsEnabled = false, ToggleNotifsEnabled = true, RadialWheelEnabled = true, RadialWheelKeybind = "V", RadialWheelScale = 100, FocusPowerSaverEnabled = true, GuiToggleKeybind = "X", EmergencyStopKeybind = "P", AnimationsEnabled = true, AnimationQuality = "Ultra", AnimationSpeed = 100, AnimSpringEnabled = true, AnimHoverEnabled = true, AnimTransitionsEnabled = true, AnimDecorativeEnabled = true, ReducedMotion = false, UiDensity = "Cozy", ZoomBinocularsEnabled = true, ZoomKeybind = "B", ZoomTargetFOV = 20, EmoteWalkEnabled = false, EmoteSpeed = 10, EmoteAutoReload = false, MacroScope = "ThisGame" }, Waypoints = {
+		{ Name = "Spawn Point", X = 0, Y = 50, Z = 0, Keybind = "None", PlaceId = 0 } }, RadarKeybinds = {}, RadarStickKeybinds = {}, KatanaSeqKeybinds = {}, CollapsedSections = {},
 	ExecutorTabs = {
 		{ Name = "Script 1", Code = "print('T.R Scripts V95 Ready!')" } },
 	ExecutorLibrary = {
@@ -199,6 +213,7 @@ local function syncAllSystems() SaveConfig(false) end local function LoadConfig(
 					if type(decoded.RadarKeybinds) == "table" then savedConfig.RadarKeybinds = decoded.RadarKeybinds end
 					if type(decoded.RadarStickKeybinds) == "table" then savedConfig.RadarStickKeybinds = decoded.RadarStickKeybinds end
 					if type(decoded.KatanaSeqKeybinds) == "table" then savedConfig.KatanaSeqKeybinds = decoded.KatanaSeqKeybinds end
+					if type(decoded.CollapsedSections) == "table" then savedConfig.CollapsedSections = decoded.CollapsedSections end
 					if type(decoded.ExecutorTabs) == "table" then savedConfig.ExecutorTabs = decoded.ExecutorTabs end
 					if type(decoded.ExecutorLibrary) == "table" then savedConfig.ExecutorLibrary = decoded.ExecutorLibrary end
 					if type(decoded.FavoriteFunctions) == "table" then savedConfig.FavoriteFunctions = decoded.FavoriteFunctions end
@@ -211,6 +226,7 @@ local function syncAllSystems() SaveConfig(false) end local function LoadConfig(
 				end end end)
 	if type(savedConfig.RadarStickKeybinds) ~= "table" then savedConfig.RadarStickKeybinds = {} end
 	if type(savedConfig.KatanaSeqKeybinds) ~= "table" then savedConfig.KatanaSeqKeybinds = {} end
+	if type(savedConfig.CollapsedSections) ~= "table" then savedConfig.CollapsedSections = {} end
 	if not savedConfig.Settings.GuiToggleKeybind then savedConfig.Settings.GuiToggleKeybind = "X" end
 	if not savedConfig.Settings.EmergencyStopKeybind then savedConfig.Settings.EmergencyStopKeybind = "P" end
 	if not savedConfig.Settings.FreecamKeybind then savedConfig.Settings.FreecamKeybind = "C" end
@@ -228,7 +244,7 @@ end LoadConfig() local DefaultLighting = { ClockTime = Lighting.ClockTime,
 	Brightness = Lighting.Brightness, GlobalShadows = Lighting.GlobalShadows,
 	OutdoorAmbient = Lighting.OutdoorAmbient,
 	FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd }
-local SavedAtmospheres = {}
+local SavedAtmospheres = setmetatable({}, { __mode = "k" })
 local noFogApplying = false
 local function ClearAtmosphereFog(atmo)
 	if not atmo or not atmo:IsA("Atmosphere") then return end
@@ -318,82 +334,86 @@ local Themes = { ["Default"] = {
 		TextPrimary = Color3.fromRGB(245, 230, 240), TextSecondary = Color3.fromRGB(188, 148, 172) } }
 local ThemeObjects = { MainBg = {}, PanelBg = {}, CardBg = {}, Accent = {}, AccentDark = {},
 	Stroke = {}, TextPrimary = {}, TextSecondary = {}, CustomCallbacks = {} }
-local LiquidGlassBase = {
-	MainBg = Color3.fromRGB(255, 255, 255),
-	PanelBg = Color3.fromRGB(252, 252, 255),
-	CardBg = Color3.fromRGB(24, 26, 32),
-	Accent = Color3.fromRGB(255, 255, 255),
-	AccentDark = Color3.fromRGB(205, 210, 220),
-	Stroke = Color3.fromRGB(255, 255, 255),
-	TextPrimary = Color3.fromRGB(255, 255, 255),
-	TextSecondary = Color3.fromRGB(248, 250, 255)
-}
+local GetTheme
+do
+	local LiquidGlassBase = {
+		MainBg = Color3.fromRGB(255, 255, 255),
+		PanelBg = Color3.fromRGB(252, 252, 255),
+		CardBg = Color3.fromRGB(24, 26, 32),
+		Accent = Color3.fromRGB(255, 255, 255),
+		AccentDark = Color3.fromRGB(205, 210, 220),
+		Stroke = Color3.fromRGB(255, 255, 255),
+		TextPrimary = Color3.fromRGB(255, 255, 255),
+		TextSecondary = Color3.fromRGB(248, 250, 255)
+	}
 
-local function ComputeEffectiveTheme(themeName, designName)
-	local base = Themes[themeName] or Themes["Default"]
-	designName = designName or Config.GuiDesign or "Default"
-	if designName == "LiquidGlass" then
-		if themeName == "Default" or not themeName then
-			return LiquidGlassBase
+	local function ComputeEffectiveTheme(themeName, designName)
+		local base = Themes[themeName] or Themes["Default"]
+		designName = designName or Config.GuiDesign or "Default"
+		if designName == "LiquidGlass" then
+			if themeName == "Default" or not themeName then
+				return LiquidGlassBase
+			end
+			return {
+				MainBg = Color3.fromRGB(255, 255, 255):Lerp(base.Accent, 0.14),
+				PanelBg = Color3.fromRGB(248, 250, 255):Lerp(base.Accent, 0.18),
+				CardBg = Color3.fromRGB(252, 252, 255):Lerp(base.Accent, 0.16),
+				Accent = base.Accent:Lerp(Color3.fromRGB(255, 255, 255), 0.22),
+				AccentDark = base.AccentDark:Lerp(Color3.fromRGB(230, 234, 242), 0.18),
+				Stroke = Color3.fromRGB(255, 255, 255):Lerp(base.Accent, 0.22),
+				TextPrimary = Color3.fromRGB(255, 255, 255),
+				TextSecondary = Color3.fromRGB(246, 248, 252):Lerp(base.TextSecondary, 0.16)
+			}
+		elseif designName == "CyberHud" then
+			local isDef = (themeName == "Default" or not themeName)
+			local acc = isDef and Color3.fromRGB(0, 250, 255) or base.Accent:Lerp(Color3.fromRGB(255, 255, 255), 0.12)
+			local accDark = isDef and Color3.fromRGB(0, 145, 210) or base.AccentDark
+			local strk = isDef and Color3.fromRGB(225, 45, 255) or base.Stroke:Lerp(Color3.fromRGB(0, 250, 255), 0.25)
+			return {
+				MainBg = Color3.fromRGB(4, 5, 11),
+				PanelBg = Color3.fromRGB(8, 10, 22):Lerp(acc, 0.13),
+				CardBg = Color3.fromRGB(12, 15, 30):Lerp(acc, 0.17),
+				Accent = acc,
+				AccentDark = accDark,
+				Stroke = strk,
+				TextPrimary = Color3.fromRGB(248, 254, 255),
+				TextSecondary = isDef and Color3.fromRGB(145, 240, 255) or base.TextSecondary:Lerp(acc, 0.22)
+			}
+		elseif designName == "Classic" then
+			local isDef = (themeName == "Default" or not themeName)
+			local acc = isDef and Color3.fromRGB(0, 122, 214) or base.Accent
+			local accDark = isDef and Color3.fromRGB(0, 82, 152) or base.AccentDark
+			local strk = isDef and Color3.fromRGB(118, 126, 140) or Color3.fromRGB(118, 126, 140):Lerp(base.Accent, 0.35)
+			return {
+				MainBg = Color3.fromRGB(27, 29, 34),
+				PanelBg = Color3.fromRGB(38, 41, 48),
+				CardBg = Color3.fromRGB(46, 50, 58),
+				Accent = acc,
+				AccentDark = accDark,
+				Stroke = strk,
+				TextPrimary = Color3.fromRGB(244, 246, 250),
+				TextSecondary = Color3.fromRGB(178, 185, 198)
+			}
 		end
-		return {
-			MainBg = Color3.fromRGB(255, 255, 255):Lerp(base.Accent, 0.14),
-			PanelBg = Color3.fromRGB(248, 250, 255):Lerp(base.Accent, 0.18),
-			CardBg = Color3.fromRGB(252, 252, 255):Lerp(base.Accent, 0.16),
-			Accent = base.Accent:Lerp(Color3.fromRGB(255, 255, 255), 0.22),
-			AccentDark = base.AccentDark:Lerp(Color3.fromRGB(230, 234, 242), 0.18),
-			Stroke = Color3.fromRGB(255, 255, 255):Lerp(base.Accent, 0.22),
-			TextPrimary = Color3.fromRGB(255, 255, 255),
-			TextSecondary = Color3.fromRGB(246, 248, 252):Lerp(base.TextSecondary, 0.16)
-		}
-	elseif designName == "CyberHud" then
-		local isDef = (themeName == "Default" or not themeName)
-		local acc = isDef and Color3.fromRGB(0, 250, 255) or base.Accent:Lerp(Color3.fromRGB(255, 255, 255), 0.12)
-		local accDark = isDef and Color3.fromRGB(0, 145, 210) or base.AccentDark
-		local strk = isDef and Color3.fromRGB(225, 45, 255) or base.Stroke:Lerp(Color3.fromRGB(0, 250, 255), 0.25)
-		return {
-			MainBg = Color3.fromRGB(4, 5, 11),
-			PanelBg = Color3.fromRGB(8, 10, 22):Lerp(acc, 0.13),
-			CardBg = Color3.fromRGB(12, 15, 30):Lerp(acc, 0.17),
-			Accent = acc,
-			AccentDark = accDark,
-			Stroke = strk,
-			TextPrimary = Color3.fromRGB(248, 254, 255),
-			TextSecondary = isDef and Color3.fromRGB(145, 240, 255) or base.TextSecondary:Lerp(acc, 0.22)
-		}
-	elseif designName == "Classic" then
-		local isDef = (themeName == "Default" or not themeName)
-		local acc = isDef and Color3.fromRGB(0, 122, 214) or base.Accent
-		local accDark = isDef and Color3.fromRGB(0, 82, 152) or base.AccentDark
-		local strk = isDef and Color3.fromRGB(118, 126, 140) or Color3.fromRGB(118, 126, 140):Lerp(base.Accent, 0.35)
-		return {
-			MainBg = Color3.fromRGB(27, 29, 34),
-			PanelBg = Color3.fromRGB(38, 41, 48),
-			CardBg = Color3.fromRGB(46, 50, 58),
-			Accent = acc,
-			AccentDark = accDark,
-			Stroke = strk,
-			TextPrimary = Color3.fromRGB(244, 246, 250),
-			TextSecondary = Color3.fromRGB(178, 185, 198)
-		}
+		return base
 	end
-	return base
-end
 
-local cachedEffectiveTheme, cachedEffThemeName, cachedEffDesignName = nil, nil, nil
-local function GetTheme()
-	local tName = Config.Theme or "Default"
-	local dName = Config.GuiDesign or "Default"
-	if cachedEffectiveTheme and cachedEffThemeName == tName and cachedEffDesignName == dName then
+	local cachedEffectiveTheme, cachedEffThemeName, cachedEffDesignName = nil, nil, nil
+	GetTheme = function()
+		local tName = Config.Theme or "Default"
+		local dName = Config.GuiDesign or "Default"
+		if cachedEffectiveTheme and cachedEffThemeName == tName and cachedEffDesignName == dName then
+			return cachedEffectiveTheme
+		end
+		cachedEffThemeName = tName
+		cachedEffDesignName = dName
+		cachedEffectiveTheme = ComputeEffectiveTheme(tName, dName)
 		return cachedEffectiveTheme
 	end
-	cachedEffThemeName = tName
-	cachedEffDesignName = dName
-	cachedEffectiveTheme = ComputeEffectiveTheme(tName, dName)
-	return cachedEffectiveTheme
 end
 
 local ApplyGuiDesignSurface, isMenuVisible, isClosingPermanently, ActiveTabName, NotifyFeatureToggle
+local ActiveKeybindCaptureCallback, SpectatingTarget, SetSpectateTarget
 isMenuVisible, isClosingPermanently, ActiveTabName = true, false, nil
 local Tabs = {}
 local function RegisterThemeObject(instance, prop, themeKey)
@@ -605,7 +625,16 @@ local function ApplyTheme(themeName, isInit)
 	Config.Theme = themeName
 	savedConfig.Settings.Theme = themeName
 	local active = GetTheme()
-	local useDirect = (isInit == true) or (FUI.IsInitializing == true)
+	local useDirect = (isInit == true) or (FUI.IsInitializing == true) or (not isMenuVisible)
+	local function shouldTweenInst(inst)
+		if useDirect then return false end
+		local p = inst
+		while p and not p:IsA("ScreenGui") do
+			if p:IsA("GuiObject") and not p.Visible then return false end
+			p = p.Parent
+		end
+		return true
+	end
 	for key, list in pairs(ThemeObjects) do
 		if key ~= "CustomCallbacks" and active[key] then
 			local col = active[key]
@@ -616,7 +645,7 @@ local function ApplyTheme(themeName, isInit)
 				if inst and inst.Parent then
 					writeIdx = writeIdx + 1
 					if writeIdx ~= i then list[writeIdx] = item end
-					if useDirect then
+					if not shouldTweenInst(inst) then
 						inst[item.Property] = col
 					else
 						FUI.SafeTween(inst, FUI.TI.Theme, { [item.Property] = col })
@@ -629,7 +658,7 @@ local function ApplyTheme(themeName, isInit)
 	FUI.SyncHeaderThemeGradients(active)
 	if ApplyGuiDesignSurface then pcall(ApplyGuiDesignSurface) end
 	for _, fn in ipairs(ThemeObjects.CustomCallbacks) do pcall(fn, active) end
-	if not useDirect then
+	if not (isInit == true or FUI.IsInitializing == true) then
 		SaveConfig(false)
 	end
 end
@@ -811,7 +840,7 @@ ScreenGui.ResetOnSpawn = false ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Si
 ScreenGui.IgnoreGuiInset = true ScreenGui.DisplayOrder = 9999
 ScreenGui.Parent = GetSafeGuiParent(ScreenGui) genv._TR_GUI_INSTANCE = ScreenGui
 genv.TRScripts_ScreenGui = ScreenGui
-do
+;(function()
 	local th = GetTheme()
 	local accentCol = th.Accent or Color3.fromRGB(220, 48, 86)
 	local accentDark = th.AccentDark or accentCol:Lerp(Color3.fromRGB(16, 4, 10), 0.58)
@@ -1842,7 +1871,7 @@ do
 		pcall(function() RunService.Heartbeat:Wait() end)
 	end
 	pcall(function() RunService.RenderStepped:Wait() end)
-end
+end)()
 local MIN_WIDTH, MIN_HEIGHT = 560, 360
 local MAX_WIDTH, MAX_HEIGHT = 1150, 820
 local CurrentWidth = math.clamp(tonumber(Config.WindowWidth) or 760, MIN_WIDTH, MAX_WIDTH)
@@ -2038,6 +2067,7 @@ CloseBtn.Position = UDim2.new(1, -30, 0.5, -14) CloseBtn.BackgroundColor3 = Colo
 CloseBtn.Font = Enum.Font.GothamBold CloseBtn.TextSize = 14 CloseBtn.Text = E.Close
 CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255) CloseBtn.Parent = TopBar AddCorner(CloseBtn, 6)
 FUI.AttachSpringAndRipple(CloseBtn)
+task.defer(function() if FUI.AttachTooltip then FUI.AttachTooltip(SoftResetBtn, "Soft Reset All (FOV, Lighting & Physics)") FUI.AttachTooltip(SaveBtn, "Save Config Now") FUI.AttachTooltip(MinBtn, "Minimize GUI") FUI.AttachTooltip(CloseBtn, "Close & Unload Hub") end end)
 local RestingPosition = MainFrame.Position isMenuVisible = true isClosingPermanently = false
 local activeWindowTweens = {} local SyncAimbotFovCircleVisibility = nil
 local draggingGui, resizingMode = false, nil do local dragStartPos, startFramePos = nil, nil
@@ -2045,8 +2075,7 @@ local draggingGui, resizingMode = false, nil do local dragStartPos, startFramePo
 	TopBar.InputBegan:Connect(function(input) if resizingMode then return end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			draggingGui = true dragStartPos = input.Position startFramePos = MainFrame.Position
-			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then draggingGui = false end end) end end)
+			_TR_SVC.ConnectInputEnd(input, function() draggingGui = false end) end end)
 	local ResizeRight = Instance.new("TextButton", MainFrame) ResizeRight.Size = UDim2.new(0, 7, 1, -24)
 	ResizeRight.Position = UDim2.new(1, -7, 0, 12) ResizeRight.BackgroundTransparency = 1
 	ResizeRight.Text = "" ResizeRight.ZIndex = 10 local ResizeBottom = Instance.new("TextButton", MainFrame)
@@ -2060,9 +2089,10 @@ local draggingGui, resizingMode = false, nil do local dragStartPos, startFramePo
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			draggingGui = false resizingMode = mode resizeStartMouse = input.Position
 			resizeStartSize = Vector2.new(CurrentWidth, CurrentHeight) resizeStartCenter = MainFrame.Position
-			input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then
-					resizingMode = nil Config.WindowWidth = CurrentWidth Config.WindowHeight = CurrentHeight
-					SaveConfig(false) end end) end end
+			_TR_SVC.ConnectInputEnd(input, function()
+				resizingMode = nil Config.WindowWidth = CurrentWidth Config.WindowHeight = CurrentHeight
+				SaveConfig(false)
+			end) end end
 	ResizeCorner.InputBegan:Connect(function(i) BeginResize("Corner", i) end)
 	ResizeRight.InputBegan:Connect(function(i) BeginResize("Right", i) end)
 	ResizeBottom.InputBegan:Connect(function(i) BeginResize("Bottom", i) end)
@@ -2208,11 +2238,14 @@ local function SetMenuVisible(state, onComplete, forceAnim) if isClosingPermanen
 	local targetBgTrans = (curDesign == "LiquidGlass" and 0.88) or (curDesign == "Classic" and 0) or (curDesign == "CyberHud" and 0.06) or 0.06
 	local targetStrokeTrans = (curDesign == "LiquidGlass" and 0.04) or (curDesign == "CyberHud" and 0.0) or (curDesign == "Classic" and 0.0) or 0.25
 	local perfMode = Config.GuiPerfMode or "Ultra"
-	local showLiquid = (state == true and curDesign == "LiquidGlass" and perfMode ~= "Eco" and not isClosingPermanently)
+	local showLiquid = (state == true and curDesign == "LiquidGlass" and perfMode ~= "Eco" and not FUI.IsWindowUnfocused and not isClosingPermanently)
 	pcall(function()
-		local blur = Lighting:FindFirstChild("TR_LiquidGlassBlur")
-		if blur then blur.Enabled = showLiquid end
-		if FUI.LiquidGlassFX and FUI.LiquidGlassFX.SetPaneActive then FUI.LiquidGlassFX.SetPaneActive(showLiquid) end
+		if FUI.LiquidGlassFX and FUI.LiquidGlassFX.SetPaneActive then
+			FUI.LiquidGlassFX.SetPaneActive(showLiquid)
+		else
+			local blur = Lighting:FindFirstChild("TR_LiquidGlassBlur")
+			if blur then blur.Enabled = (showLiquid and perfMode ~= "Balanced") end
+		end
 	end)
 	MainFrame.Size = UDim2.fromOffset(CurrentWidth, CurrentHeight)
 	MainFrame.Rotation = 0
@@ -2227,6 +2260,7 @@ local function SetMenuVisible(state, onComplete, forceAnim) if isClosingPermanen
 		elseif ActiveTabName == "Target Fling" and genv._TR_RefreshFling then pcall(genv._TR_RefreshFling)
 		elseif ActiveTabName == "Combat" then
 			if genv._TR_RefreshTargetAimbotList then pcall(genv._TR_RefreshTargetAimbotList) end
+			if FUI.RefreshKatanaSeqList then pcall(FUI.RefreshKatanaSeqList) end
 			if FUI.ExcludeFrame and FUI.ExcludeFrame.Visible and FUI.RebuildExcludeList then pcall(FUI.RebuildExcludeList) end
 		elseif ActiveTabName == "Hacker Detector" and genv._TR_RefreshDetectorOrder then
 			pcall(genv._TR_RefreshDetectorOrder)
@@ -2236,11 +2270,13 @@ local function SetMenuVisible(state, onComplete, forceAnim) if isClosingPermanen
 	local restXS, restXO = RestingPosition.X.Scale, RestingPosition.X.Offset
 	local restYS, restYO = RestingPosition.Y.Scale, RestingPosition.Y.Offset
 
+	local skipWinAnim = (perfMode == "Eco") or (Config.AnimationsEnabled == false) or (Config.AnimTransitionsEnabled == false)
+	local winSpeedMult = (100 / math.clamp(tonumber(Config.AnimationSpeed) or 100, 50, 200)) * (Config.ReducedMotion and 0.55 or 1.0)
 	if not state then ActiveKeybindCaptureCallback = nil end
 	if state then
 		UpdateFloatingPillVisibility()
 		MainFrame.Visible = true
-		if perfMode == "Eco" then
+		if skipWinAnim then
 			FUI._IsWindowAnimating = false
 			MainScale.Scale = targetScale
 			MainFrame.Position = RestingPosition
@@ -2272,6 +2308,7 @@ local function SetMenuVisible(state, onComplete, forceAnim) if isClosingPermanen
 		end
 		MainScale.Scale = startScale
 		MainFrame.Position = UDim2.new(restXS, restXO, restYS, restYO + startYOff)
+		dur = math.clamp(dur * winSpeedMult, 0.05, 1.2)
 		MainFrame.BackgroundTransparency = startBg
 		MainStroke.Transparency = startSt
 		FUI._IsWindowAnimating = true
@@ -2310,7 +2347,7 @@ local function SetMenuVisible(state, onComplete, forceAnim) if isClosingPermanen
 	else
 		draggingGui, resizingMode = false, nil
 		UpdateFloatingPillVisibility()
-		if perfMode == "Eco" or not MainFrame.Visible then
+		if skipWinAnim or not MainFrame.Visible then
 			FUI._IsWindowAnimating = false
 			MainFrame.Visible = false
 			if onComplete then onComplete() end
@@ -2324,6 +2361,7 @@ local function SetMenuVisible(state, onComplete, forceAnim) if isClosingPermanen
 		else
 			dur, endScale, endYOff = 0.19, targetScale * 0.86, 14
 		end
+		dur = math.clamp(dur * winSpeedMult, 0.05, 1.2)
 		local startScale = MainScale.Scale
 		local startYOff = MainFrame.Position.Y.Offset - restYO
 		local startBg = MainFrame.BackgroundTransparency
@@ -2836,14 +2874,10 @@ do
 			if FUI.FloatPillScale then
 				FUI.SafeTween(FUI.FloatPillScale, TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.93 })
 			end
-			local chConn
-			chConn = inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then
-					_TR_SVC.SafeDisconnect(chConn) chConn = nil
-					floatDragging = false
-					if FUI.FloatPillScale then
-						FUI.SafeTween(FUI.FloatPillScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
-					end
+			_TR_SVC.ConnectInputEnd(inp, function()
+				floatDragging = false
+				if FUI.FloatPillScale then
+					FUI.SafeTween(FUI.FloatPillScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
 				end
 			end)
 		end
@@ -3150,14 +3184,10 @@ if isMobileDevice then
 			if FUI.SquareScale then
 				FUI.SafeTween(FUI.SquareScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.92 })
 			end
-			local chConn
-			chConn = inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then
-					_TR_SVC.SafeDisconnect(chConn) chConn = nil
-					sqDragging = false
-					if FUI.SquareScale then
-						FUI.SafeTween(FUI.SquareScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
-					end
+			_TR_SVC.ConnectInputEnd(inp, function()
+				sqDragging = false
+				if FUI.SquareScale then
+					FUI.SafeTween(FUI.SquareScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
 				end
 			end)
 		end
@@ -3214,11 +3244,7 @@ if isMobileDevice then
 			mqDragging = true
 			mqDragStart = inp.Position
 			mqStartPos = MobileQuickBar.Position
-			inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then
-					mqDragging = false
-				end
-			end)
+			_TR_SVC.ConnectInputEnd(inp, function() mqDragging = false end)
 		end
 	end)
 	table.insert(Connections, UserInputService.InputChanged:Connect(function(inp)
@@ -3273,99 +3299,117 @@ if isMobileDevice then
 		if mqFlyBtn and mqFlyBtn.Parent then FUI.TweenButtonState(mqFlyBtn, flyOn and colOn or colOff) end
 	end
 end
-local MainGlassGrad = Instance.new("UIGradient", MainFrame)
-MainGlassGrad.Rotation = -38
-MainGlassGrad.Enabled = false
-local StrokeGlassGrad = Instance.new("UIGradient", MainStroke)
-StrokeGlassGrad.Rotation = 35
-StrokeGlassGrad.Enabled = false
+local GlassChrome = {}
+do
+	local mg = Instance.new("UIGradient", MainFrame)
+	mg.Rotation = -38
+	mg.Enabled = false
+	GlassChrome.MainGlassGrad = mg
 
-local LiquidTopSpecular = Instance.new("Frame", MainFrame)
-LiquidTopSpecular.Name = "TR_LiquidTopSpecular"
-LiquidTopSpecular.Size = UDim2.new(1, -24, 0, 2)
-LiquidTopSpecular.Position = UDim2.fromOffset(12, 1)
-LiquidTopSpecular.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-LiquidTopSpecular.BackgroundTransparency = 0.15
-LiquidTopSpecular.BorderSizePixel = 0
-LiquidTopSpecular.ZIndex = 20
-LiquidTopSpecular.Visible = false
-local TopSpecGrad = Instance.new("UIGradient", LiquidTopSpecular)
-TopSpecGrad.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.85),
-	NumberSequenceKeypoint.new(0.22, 0.05),
-	NumberSequenceKeypoint.new(0.5, 0.0),
-	NumberSequenceKeypoint.new(0.78, 0.05),
-	NumberSequenceKeypoint.new(1, 0.85)
-})
+	local sg = Instance.new("UIGradient", MainStroke)
+	sg.Rotation = 35
+	sg.Enabled = false
+	GlassChrome.StrokeGlassGrad = sg
 
-local LiquidCausticOverlay = Instance.new("Frame", MainFrame)
-LiquidCausticOverlay.Name = "TR_LiquidCausticOverlay"
-LiquidCausticOverlay.Size = UDim2.fromScale(1, 1)
-LiquidCausticOverlay.Position = UDim2.fromOffset(0, 0)
-LiquidCausticOverlay.BackgroundColor3 = Color3.fromRGB(240, 248, 255)
-LiquidCausticOverlay.BackgroundTransparency = 0.76
-LiquidCausticOverlay.BorderSizePixel = 0
-LiquidCausticOverlay.Active = false
-LiquidCausticOverlay.ZIndex = 1
-LiquidCausticOverlay.Visible = false
-AddCorner(LiquidCausticOverlay, 16)
-local CausticGrad = Instance.new("UIGradient", LiquidCausticOverlay)
-CausticGrad.Rotation = -40
-CausticGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(242, 242, 246)),
-	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(225, 226, 232)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
-})
-CausticGrad.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.10),
-	NumberSequenceKeypoint.new(0.25, 0.65),
-	NumberSequenceKeypoint.new(0.48, 0.30),
-	NumberSequenceKeypoint.new(0.72, 0.78),
-	NumberSequenceKeypoint.new(1, 0.22)
-})
+	local lts = Instance.new("Frame", MainFrame)
+	lts.Name = "TR_LiquidTopSpecular"
+	lts.Size = UDim2.new(1, -24, 0, 2)
+	lts.Position = UDim2.fromOffset(12, 1)
+	lts.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	lts.BackgroundTransparency = 0.15
+	lts.BorderSizePixel = 0
+	lts.ZIndex = 20
+	lts.Visible = false
+	GlassChrome.LiquidTopSpecular = lts
 
-local CyberTopLaser = Instance.new("Frame", MainFrame)
-CyberTopLaser.Name = "TR_CyberTopLaser"
-CyberTopLaser.Size = UDim2.new(1, -16, 0, 2)
-CyberTopLaser.Position = UDim2.fromOffset(8, 43)
-CyberTopLaser.BackgroundColor3 = Color3.fromRGB(0, 242, 255)
-CyberTopLaser.BorderSizePixel = 0
-CyberTopLaser.ZIndex = 20
-CyberTopLaser.Visible = false
-local CyberTopLaserGrad = Instance.new("UIGradient", CyberTopLaser)
-CyberTopLaserGrad.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.75),
-	NumberSequenceKeypoint.new(0.5, 0.0),
-	NumberSequenceKeypoint.new(1, 0.75)
-})
+	local tsg = Instance.new("UIGradient", lts)
+	tsg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.85),
+		NumberSequenceKeypoint.new(0.22, 0.05),
+		NumberSequenceKeypoint.new(0.5, 0.0),
+		NumberSequenceKeypoint.new(0.78, 0.05),
+		NumberSequenceKeypoint.new(1, 0.85)
+	})
+	GlassChrome.TopSpecGrad = tsg
 
-local CyberBottomLaser = Instance.new("Frame", MainFrame)
-CyberBottomLaser.Name = "TR_CyberBottomLaser"
-CyberBottomLaser.Size = UDim2.new(1, -40, 0, 2)
-CyberBottomLaser.Position = UDim2.new(0, 20, 1, -3)
-CyberBottomLaser.BackgroundColor3 = Color3.fromRGB(190, 55, 255)
-CyberBottomLaser.BorderSizePixel = 0
-CyberBottomLaser.ZIndex = 20
-CyberBottomLaser.Visible = false
-local CyberBottomLaserGrad = Instance.new("UIGradient", CyberBottomLaser)
-CyberBottomLaserGrad.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.85),
-	NumberSequenceKeypoint.new(0.5, 0.0),
-	NumberSequenceKeypoint.new(1, 0.85)
-})
+	local lco = Instance.new("Frame", MainFrame)
+	lco.Name = "TR_LiquidCausticOverlay"
+	lco.Size = UDim2.fromScale(1, 1)
+	lco.Position = UDim2.fromOffset(0, 0)
+	lco.BackgroundColor3 = Color3.fromRGB(240, 248, 255)
+	lco.BackgroundTransparency = 0.76
+	lco.BorderSizePixel = 0
+	lco.Active = false
+	lco.ZIndex = 1
+	lco.Visible = false
+	AddCorner(lco, 16)
+	GlassChrome.LiquidCausticOverlay = lco
 
-local LiquidBlurEffect = nil
-pcall(function()
-	local oldB = Lighting:FindFirstChild("TR_LiquidGlassBlur")
-	if oldB and not oldB:IsA("BlurEffect") then oldB:Destroy() oldB = nil end
-	LiquidBlurEffect = oldB or Instance.new("BlurEffect")
-	LiquidBlurEffect.Name = "TR_LiquidGlassBlur"
-			LiquidBlurEffect:SetAttribute("_TRToken", INSTANCE_TOKEN)
-	LiquidBlurEffect.Size = 0
-	LiquidBlurEffect.Enabled = false
-	LiquidBlurEffect.Parent = Lighting
-end)
+	local cg = Instance.new("UIGradient", lco)
+	cg.Rotation = -40
+	cg.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(242, 242, 246)),
+		ColorSequenceKeypoint.new(0.7, Color3.fromRGB(225, 226, 232)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
+	})
+	cg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.10),
+		NumberSequenceKeypoint.new(0.25, 0.65),
+		NumberSequenceKeypoint.new(0.48, 0.30),
+		NumberSequenceKeypoint.new(0.72, 0.78),
+		NumberSequenceKeypoint.new(1, 0.22)
+	})
+	GlassChrome.CausticGrad = cg
+
+	local ctl = Instance.new("Frame", MainFrame)
+	ctl.Name = "TR_CyberTopLaser"
+	ctl.Size = UDim2.new(1, -16, 0, 2)
+	ctl.Position = UDim2.fromOffset(8, 43)
+	ctl.BackgroundColor3 = Color3.fromRGB(0, 242, 255)
+	ctl.BorderSizePixel = 0
+	ctl.ZIndex = 20
+	ctl.Visible = false
+	GlassChrome.CyberTopLaser = ctl
+
+	local ctlg = Instance.new("UIGradient", ctl)
+	ctlg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.75),
+		NumberSequenceKeypoint.new(0.5, 0.0),
+		NumberSequenceKeypoint.new(1, 0.75)
+	})
+	GlassChrome.CyberTopLaserGrad = ctlg
+
+	local cbl = Instance.new("Frame", MainFrame)
+	cbl.Name = "TR_CyberBottomLaser"
+	cbl.Size = UDim2.new(1, -40, 0, 2)
+	cbl.Position = UDim2.new(0, 20, 1, -3)
+	cbl.BackgroundColor3 = Color3.fromRGB(190, 55, 255)
+	cbl.BorderSizePixel = 0
+	cbl.ZIndex = 20
+	cbl.Visible = false
+	GlassChrome.CyberBottomLaser = cbl
+
+	local cblg = Instance.new("UIGradient", cbl)
+	cblg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.85),
+		NumberSequenceKeypoint.new(0.5, 0.0),
+		NumberSequenceKeypoint.new(1, 0.85)
+	})
+	GlassChrome.CyberBottomLaserGrad = cblg
+
+	pcall(function()
+		local oldB = Lighting:FindFirstChild("TR_LiquidGlassBlur")
+		if oldB and not oldB:IsA("BlurEffect") then oldB:Destroy() oldB = nil end
+		local b = oldB or Instance.new("BlurEffect")
+		b.Name = "TR_LiquidGlassBlur"
+		b:SetAttribute("_TRToken", INSTANCE_TOKEN)
+		b.Size = 0
+		b.Enabled = false
+		b.Parent = Lighting
+		GlassChrome.LiquidBlurEffect = b
+	end)
+end
 FUI.LiquidGlassFX = {}
 do
 	local shadows = {}
@@ -3493,16 +3537,17 @@ do
 		local allowBlur = on and (perfMode ~= "Balanced")
 		if blurActiveState == allowBlur then return end
 		blurActiveState = allowBlur
-		if LiquidBlurEffect and LiquidBlurEffect.Parent then
+		if GlassChrome.LiquidBlurEffect and GlassChrome.LiquidBlurEffect.Parent then
+			local lbe = GlassChrome.LiquidBlurEffect
 			on = allowBlur
 			if on then
-				LiquidBlurEffect.Enabled = true
-				FUI.SafeTween(LiquidBlurEffect, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = 10 })
+				lbe.Enabled = true
+				FUI.SafeTween(lbe, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = 10 })
 			else
-				FUI.SafeTween(LiquidBlurEffect, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = 0 })
+				FUI.SafeTween(lbe, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = 0 })
 				task.delay(0.23, function()
-					if not blurActiveState and LiquidBlurEffect and LiquidBlurEffect.Parent then
-						LiquidBlurEffect.Enabled = false
+					if not blurActiveState and lbe and lbe.Parent then
+						lbe.Enabled = false
 					end
 				end)
 			end
@@ -3562,20 +3607,65 @@ do
 		smoothGy = smoothGy + ((ry - smoothGy) * lerpA)
 		cursorGlow.Position = UDim2.fromScale(smoothGx, smoothGy)
 		local shiftDeg = (smoothGx - 0.5) * 28
-		StrokeGlassGrad.Rotation = (45 + shiftDeg) % 360
+		GlassChrome.StrokeGlassGrad.Rotation = (45 + shiftDeg) % 360
 		innerRimGrad.Rotation = (45 - shiftDeg * 0.7) % 360
-		CausticGrad.Offset = Vector2.new((smoothGx - 0.5) * 0.18, (smoothGy - 0.5) * 0.12)
+		GlassChrome.CausticGrad.Offset = Vector2.new((smoothGx - 0.5) * 0.18, (smoothGy - 0.5) * 0.12)
 	end))
 end
+
+do
+	local rgb = Color3.fromRGB
+	local ck = ColorSequenceKeypoint.new
+	local ak = NumberSequenceKeypoint.new
+	local glacierIce = rgb(163, 226, 237)
+	local glacierPearl = rgb(251, 247, 237)
+	local glacierShade = rgb(29, 49, 68)
+	local GLACIER_MAIN_TRANS = NumberSequence.new({
+		ak(0, 0.08), ak(0.36, 0.02), ak(0.80, 0), ak(1, 0.14)
+	})
+	local GLACIER_STROKE_TRANS = NumberSequence.new({
+		ak(0, 0.06), ak(0.15, 0), ak(0.32, 0.67),
+		ak(0.54, 0.81), ak(0.73, 0.12), ak(0.82, 0.04), ak(1, 0.55)
+	})
+	local GLACIER_TOPSPEC_TRANS = NumberSequence.new({
+		ak(0, 1), ak(0.12, 0.86), ak(0.27, 0.04),
+		ak(0.42, 0.65), ak(0.72, 0.97), ak(0.85, 0.62), ak(1, 1)
+	})
+	local GLACIER_CAUSTIC_COLOR = ColorSequence.new({
+		ck(0, glacierIce), ck(0.45, glacierPearl), ck(1, rgb(192, 176, 227))
+	})
+	local GLACIER_CAUSTIC_TRANS = NumberSequence.new({
+		ak(0, 0.15), ak(0.21, 0.94), ak(0.57, 1),
+		ak(0.80, 0.92), ak(0.94, 0.36), ak(1, 0.67)
+	})
+	local GLACIER_CARD_COLOR = ColorSequence.new({
+		ck(0, rgb(205, 225, 231)), ck(0.32, rgb(135, 154, 173)),
+		ck(1, rgb(79, 98, 122))
+	})
+	local LG_CARD_TRANS = NumberSequence.new({
+		ak(0, 0.0), ak(0.6, 0.16), ak(1, 0.05)
+	})
+	local ZERO_NUM_SEQ = NumberSequence.new(0)
+	local WHITE = rgb(255, 255, 255)
 
 ApplyGuiDesignSurface = function()
 	if FUI.ResetWalkFade then pcall(FUI.ResetWalkFade) end
 	local d = Config.GuiDesign or "Default"
 	local eff = GetTheme()
+	local isDefTheme = (Config.Theme == "Default" or not Config.Theme)
 	local mainCorner = MainFrame:FindFirstChildOfClass("UICorner")
 	local topCorner = TopBar:FindFirstChildOfClass("UICorner")
 	local sideCorner = Sidebar:FindFirstChildOfClass("UICorner")
 	local contentCorner = ContentContainer:FindFirstChildOfClass("UICorner")
+
+	local mainGrad = GlassChrome.MainGlassGrad
+	local strokeGrad = GlassChrome.StrokeGlassGrad
+	local topSpec = GlassChrome.LiquidTopSpecular
+	local topSpecGrad = GlassChrome.TopSpecGrad
+	local caustic = GlassChrome.LiquidCausticOverlay
+	local causticGrad = GlassChrome.CausticGrad
+	local cyberTop = GlassChrome.CyberTopLaser
+	local cyberBot = GlassChrome.CyberBottomLaser
 
 	local function setLiquidExtrasVisible(vis)
 		if FUI.LiquidGlassFX then
@@ -3596,7 +3686,7 @@ ApplyGuiDesignSurface = function()
 					ps.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 					ps.Parent = container
 				end
-				ps.Color = Color3.fromRGB(255, 255, 255)
+				ps.Color = WHITE
 				ps.Thickness = 1.15
 				ps.Transparency = 0.46
 			elseif ps then
@@ -3608,7 +3698,7 @@ ApplyGuiDesignSurface = function()
 				if vis then
 					if desc.TextStrokeTransparency > 0.95 then
 						desc:SetAttribute("_TRLiquidTxtShadow", true)
-						desc.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+						desc.TextStrokeColor3 = rgb(10, 12, 18)
 						desc.TextStrokeTransparency = 0.78
 					end
 				elseif desc:GetAttribute("_TRLiquidTxtShadow") then
@@ -3626,202 +3716,122 @@ ApplyGuiDesignSurface = function()
 	end
 
 	if d == "LiquidGlass" then
-		local isDefTheme = (Config.Theme == "Default" or not Config.Theme)
-		MainFrame.BackgroundTransparency = 0.88
-		TopBar.BackgroundTransparency = 0.86
-		Sidebar.BackgroundTransparency = 0.88
-		ContentContainer.BackgroundTransparency = 0.90
-		MainStroke.Thickness = 1.8
-		MainStroke.Transparency = 0.0
+		local tint = isDefTheme and glacierIce or eff.Accent:Lerp(glacierIce, 0.32)
+		MainFrame.BackgroundTransparency = 0.20
+		TopBar.BackgroundTransparency = 0.91
+		Sidebar.BackgroundTransparency = 0.94
+		ContentContainer.BackgroundTransparency = 0.97
+		MainStroke.Thickness = 1.65
+		MainStroke.Transparency = 0.08
 		if mainCorner then mainCorner.CornerRadius = UDim.new(0, 28) end
 		if topCorner then topCorner.CornerRadius = UDim.new(0, 24) end
 		if sideCorner then sideCorner.CornerRadius = UDim.new(0, 20) end
 		if contentCorner then contentCorner.CornerRadius = UDim.new(0, 20) end
 
-		LiquidTopSpecular.Size = UDim2.new(1, -48, 0, 2)
-		LiquidTopSpecular.Position = UDim2.fromOffset(24, 1)
-		LiquidTopSpecular.BackgroundTransparency = 0.04
-		LiquidTopSpecular.Visible = true
-		LiquidCausticOverlay.BackgroundTransparency = 0.84
-		LiquidCausticOverlay.Visible = true
-		local caustCorner = LiquidCausticOverlay:FindFirstChildOfClass("UICorner")
+		topSpec.Size = UDim2.new(1, -48, 0, 2)
+		topSpec.Position = UDim2.fromOffset(24, 1)
+		topSpec.BackgroundTransparency = 0.14
+		topSpec.Visible = true
+		topSpecGrad.Transparency = GLACIER_TOPSPEC_TRANS
+
+		caustic.BackgroundTransparency = 0.82
+		caustic.Visible = true
+		local caustCorner = caustic:FindFirstChildOfClass("UICorner")
 		if caustCorner then caustCorner.CornerRadius = UDim.new(0, 24) end
-		LiquidCausticOverlay.BackgroundColor3 = isDefTheme and Color3.fromRGB(255, 255, 255) or eff.Accent:Lerp(Color3.fromRGB(255, 255, 255), 0.78)
+		caustic.BackgroundColor3 = isDefTheme and WHITE or eff.Accent:Lerp(WHITE, 0.78)
+		causticGrad.Color = GLACIER_CAUSTIC_COLOR
+		causticGrad.Transparency = GLACIER_CAUSTIC_TRANS
+
 		setLiquidExtrasVisible(true)
-		CyberTopLaser.Visible = false
-		CyberBottomLaser.Visible = false
-		local glassOn = (isMenuVisible == true and not isClosingPermanently)
-		if LiquidBlurEffect then LiquidBlurEffect.Enabled = glassOn end
+		cyberTop.Visible = false
+		cyberBot.Visible = false
+		local perfMode = Config.GuiPerfMode or "Ultra"
+		local glassOn = (isMenuVisible == true and not FUI.IsWindowUnfocused and not isClosingPermanently and perfMode ~= "Eco")
 		if FUI.LiquidGlassFX and FUI.LiquidGlassFX.SetPaneActive then FUI.LiquidGlassFX.SetPaneActive(glassOn) end
 
-		MainGlassGrad.Rotation = -35
-		MainGlassGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(0.45, isDefTheme and Color3.fromRGB(242, 242, 246) or eff.MainBg),
-			ColorSequenceKeypoint.new(1, isDefTheme and Color3.fromRGB(228, 229, 234) or eff.MainBg:Lerp(Color3.fromRGB(255, 255, 255), 0.25))
+		mainGrad.Rotation = 62
+		mainGrad.Color = ColorSequence.new({
+			ck(0, rgb(55, 82, 99)), ck(0.26, glacierShade),
+			ck(0.68, rgb(15, 28, 43)), ck(1, glacierShade:Lerp(tint, 0.10))
 		})
-		MainGlassGrad.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.0),
-			NumberSequenceKeypoint.new(0.5, 0.16),
-			NumberSequenceKeypoint.new(1, 0.04)
-		})
-		MainGlassGrad.Enabled = true
+		mainGrad.Transparency = GLACIER_MAIN_TRANS
+		mainGrad.Enabled = true
 
-		StrokeGlassGrad.Rotation = 35
-		StrokeGlassGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(0.24, isDefTheme and Color3.fromRGB(236, 250, 255) or eff.Stroke),
-			ColorSequenceKeypoint.new(0.50, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(0.76, isDefTheme and Color3.fromRGB(252, 238, 255) or eff.Accent:Lerp(Color3.fromRGB(255, 255, 255), 0.55)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
+		strokeGrad.Rotation = 35
+		strokeGrad.Color = ColorSequence.new({
+			ck(0, glacierPearl), ck(0.20, tint), ck(0.46, rgb(95, 127, 157)),
+			ck(0.62, rgb(218, 204, 231)), ck(0.78, glacierPearl), ck(1, tint)
 		})
-		StrokeGlassGrad.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.0),
-			NumberSequenceKeypoint.new(0.24, 0.72),
-			NumberSequenceKeypoint.new(0.50, 0.06),
-			NumberSequenceKeypoint.new(0.76, 0.72),
-			NumberSequenceKeypoint.new(1, 0.0)
-		})
-		StrokeGlassGrad.Enabled = true
+		strokeGrad.Transparency = GLACIER_STROKE_TRANS
+		strokeGrad.Enabled = true
 
 		for _, item in ipairs(ThemeObjects.CardBg) do
-			if item.Instance and item.Instance.Parent then
-				if item.Instance:IsA("Frame") then
-					item.Instance.BackgroundTransparency = 0.82
-					local cc = item.Instance:FindFirstChildOfClass("UICorner")
+			local card = item.Instance
+			if card and card.Parent then
+				if card:IsA("Frame") then
+					card.BackgroundTransparency = 0.58
+					local cc = card:FindFirstChildOfClass("UICorner")
 					if cc then cc.CornerRadius = UDim.new(0, 16) end
-					local st = item.Instance:FindFirstChildOfClass("UIStroke")
-					if st then st.Transparency = 0.36 st.Thickness = 1.2 st.Color = Color3.fromRGB(255, 255, 255) end
-					local cg = item.Instance:FindFirstChild("_TRLiquidCardGrad")
+					local st = card:FindFirstChildOfClass("UIStroke")
+					if st then st.Transparency = 0.71 st.Thickness = 1.2 st.Color = WHITE end
+					local cg = card:FindFirstChild("_TRLiquidCardGrad")
 					if not cg then
 						cg = Instance.new("UIGradient")
 						cg.Name = "_TRLiquidCardGrad"
-						cg.Rotation = 115
-						cg.Parent = item.Instance
+						cg.Parent = card
 					end
-					cg.Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-						ColorSequenceKeypoint.new(0.5, Color3.fromRGB(238, 238, 242)),
-						ColorSequenceKeypoint.new(1, Color3.fromRGB(218, 220, 226))
-					})
-					cg.Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 0.0),
-						NumberSequenceKeypoint.new(0.6, 0.16),
-						NumberSequenceKeypoint.new(1, 0.05)
-					})
-				elseif item.Instance:IsA("GuiButton") then
-					item.Instance.BackgroundTransparency = 0.76
-					local cc = item.Instance:FindFirstChildOfClass("UICorner")
+					cg.Rotation = 108
+					cg.Color = GLACIER_CARD_COLOR
+					cg.Transparency = LG_CARD_TRANS
+				elseif card:IsA("GuiButton") then
+					card.BackgroundTransparency = 0.76
+					local cc = card:FindFirstChildOfClass("UICorner")
 					if cc then cc.CornerRadius = UDim.new(0, 11) end
-					local st = item.Instance:FindFirstChildOfClass("UIStroke")
+					local st = card:FindFirstChildOfClass("UIStroke")
 					if st and st:GetAttribute("_TRCyberBtnStroke") then st:Destroy() st = nil end
 					if not st then
 						st = Instance.new("UIStroke")
 						st:SetAttribute("_TRLiquidBtnStroke", true)
 						st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-						st.Parent = item.Instance
+						st.Parent = card
 					end
-					st.Color = Color3.fromRGB(255, 255, 255)
+					st.Color = WHITE
 					st.Thickness = 1.0
 					st.Transparency = 0.55
 				end
 			end
 		end
 		for _, item in ipairs(ThemeObjects.PanelBg) do
-			if item.Instance and item.Instance.Parent and item.Instance ~= TopBar and item.Instance ~= Sidebar and item.Instance ~= ContentContainer then
-				if item.Instance:IsA("GuiButton") then
-					item.Instance.BackgroundTransparency = 0.78
-					local st = item.Instance:FindFirstChildOfClass("UIStroke")
+			local pInst = item.Instance
+			if pInst and pInst.Parent and pInst ~= TopBar and pInst ~= Sidebar and pInst ~= ContentContainer then
+				if pInst:IsA("GuiButton") then
+					pInst.BackgroundTransparency = 0.78
+					local st = pInst:FindFirstChildOfClass("UIStroke")
 					if not st then
 						st = Instance.new("UIStroke")
 						st:SetAttribute("_TRLiquidBtnStroke", true)
 						st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-						st.Parent = item.Instance
+						st.Parent = pInst
 					end
 					if st:GetAttribute("_TRLiquidBtnStroke") then
-						st.Color = Color3.fromRGB(255, 255, 255)
+						st.Color = WHITE
 						st.Thickness = 1.0
 						st.Transparency = 0.62
 					end
-				elseif item.Instance:IsA("GuiObject") then
-					item.Instance.BackgroundTransparency = 0.80
+				elseif pInst:IsA("GuiObject") then
+					pInst.BackgroundTransparency = 0.80
 				end
 			end
 		end
-		-- Glacier finish for LiquidGlass design
-		do
-			local rgb = Color3.fromRGB
-			local color = ColorSequenceKeypoint.new
-			local alpha = NumberSequenceKeypoint.new
-			local ice, pearl, shade = rgb(163, 226, 237), rgb(251, 247, 237), rgb(29, 49, 68)
-			local tint = isDefTheme and ice or eff.Accent:Lerp(ice, 0.32)
-
-			-- The smoked backing keeps white text legible over sky and snow.
-			MainFrame.BackgroundTransparency = 0.20
-			MainGlassGrad.Rotation = 62
-			MainGlassGrad.Color = ColorSequence.new({
-				color(0, rgb(55, 82, 99)), color(0.26, shade),
-				color(0.68, rgb(15, 28, 43)), color(1, shade:Lerp(tint, 0.10))
-			})
-			MainGlassGrad.Transparency = NumberSequence.new({
-				alpha(0, 0.08), alpha(0.36, 0.02), alpha(0.80, 0), alpha(1, 0.14)
-			})
-			TopBar.BackgroundTransparency = 0.91
-			Sidebar.BackgroundTransparency = 0.94
-			ContentContainer.BackgroundTransparency = 0.97
-
-			-- Two narrow glints separated by a darker edge suggest thickness.
-			MainStroke.Thickness = 1.65
-			MainStroke.Transparency = 0.08
-			StrokeGlassGrad.Color = ColorSequence.new({
-				color(0, pearl), color(0.20, tint), color(0.46, rgb(95, 127, 157)),
-				color(0.62, rgb(218, 204, 231)), color(0.78, pearl), color(1, tint)
-			})
-			StrokeGlassGrad.Transparency = NumberSequence.new({
-				alpha(0, 0.06), alpha(0.15, 0), alpha(0.32, 0.67),
-				alpha(0.54, 0.81), alpha(0.73, 0.12), alpha(0.82, 0.04), alpha(1, 0.55)
-			})
-			TopSpecGrad.Transparency = NumberSequence.new({
-				alpha(0, 1), alpha(0.12, 0.86), alpha(0.27, 0.04),
-				alpha(0.42, 0.65), alpha(0.72, 0.97), alpha(0.85, 0.62), alpha(1, 1)
-			})
-			LiquidTopSpecular.BackgroundTransparency = 0.14
-			LiquidCausticOverlay.BackgroundTransparency = 0.82
-			CausticGrad.Color = ColorSequence.new({
-				color(0, ice), color(0.45, pearl), color(1, rgb(192, 176, 227))
-			})
-			CausticGrad.Transparency = NumberSequence.new({
-				alpha(0, 0.15), alpha(0.21, 0.94), alpha(0.57, 1),
-				alpha(0.80, 0.92), alpha(0.94, 0.36), alpha(1, 0.67)
-			})
-			-- The existing cursor animation drives both gradients in Ultra mode.
-			-- Cards use a diffuse finish so the rim remains the brightest surface.
-			for _, item in ipairs(ThemeObjects.CardBg) do
-				local card = item.Instance
-				if card and card.Parent and card:IsA("Frame") then
-					local grad = card:FindFirstChild("_TRLiquidCardGrad")
-					if grad then
-						card.BackgroundTransparency = 0.58
-						grad.Rotation = 108
-						grad.Color = ColorSequence.new({
-							color(0, rgb(205, 225, 231)), color(0.32, rgb(135, 154, 173)),
-							color(1, rgb(79, 98, 122))
-						})
-						local edge = card:FindFirstChildOfClass("UIStroke")
-						if edge then edge.Transparency = 0.71 end
-					end
-				end
-			end
-			local fx = FUI.LiquidGlassFX
-			if fx then
-				if fx.CursorGlow then
+		local fx = FUI.LiquidGlassFX
+		if fx then
+			if fx.CursorGlow then
 				fx.CursorGlow.BackgroundColor3 = tint
 				fx.CursorGlow.BackgroundTransparency = 0.972
-				fx.CursorGlow.Visible = Config.GuiPerfMode ~= "Eco" and Config.GuiPerfMode ~= "Balanced" and not Config.FpsBoosterEnabled
+				fx.CursorGlow.Visible = perfMode ~= "Eco" and perfMode ~= "Balanced" and not Config.FpsBoosterEnabled
 			end
 			if fx.Dome then fx.Dome.BackgroundTransparency = 0.90 end
-				if fx.BottomBounce then fx.BottomBounce.BackgroundTransparency = 0.94 end
-			end
+			if fx.BottomBounce then fx.BottomBounce.BackgroundTransparency = 0.94 end
 		end
 	elseif d == "CyberHud" then
 		MainFrame.BackgroundTransparency = 0.06
@@ -3835,36 +3845,36 @@ ApplyGuiDesignSurface = function()
 		if sideCorner then sideCorner.CornerRadius = UDim.new(0, 6) end
 		if contentCorner then contentCorner.CornerRadius = UDim.new(0, 6) end
 
-		LiquidTopSpecular.Visible = false
-		LiquidCausticOverlay.Visible = false
+		topSpec.Visible = false
+		caustic.Visible = false
 		setLiquidExtrasVisible(false)
-		CyberTopLaser.Visible = true
-		CyberBottomLaser.Visible = true
-		CyberTopLaser.Size = UDim2.new(1, -16, 0, 3)
-		CyberBottomLaser.Size = UDim2.new(1, -16, 0, 3)
-		CyberTopLaser.BackgroundColor3 = eff.Accent
-		CyberBottomLaser.BackgroundColor3 = eff.Stroke
-		if LiquidBlurEffect then LiquidBlurEffect.Enabled = false end
+		cyberTop.Visible = true
+		cyberBot.Visible = true
+		cyberTop.Size = UDim2.new(1, -16, 0, 3)
+		cyberBot.Size = UDim2.new(1, -16, 0, 3)
+		cyberTop.BackgroundColor3 = eff.Accent
+		cyberBot.BackgroundColor3 = eff.Stroke
+		if FUI.LiquidGlassFX and FUI.LiquidGlassFX.SetPaneActive then FUI.LiquidGlassFX.SetPaneActive(false) end
 
-		MainGlassGrad.Rotation = 30
-		MainGlassGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 14, 30):Lerp(eff.Accent, 0.22)),
-			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(4, 5, 11)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 8, 32):Lerp(eff.Stroke, 0.24))
+		mainGrad.Rotation = 30
+		mainGrad.Color = ColorSequence.new({
+			ck(0, rgb(8, 14, 30):Lerp(eff.Accent, 0.22)),
+			ck(0.45, rgb(4, 5, 11)),
+			ck(1, rgb(16, 8, 32):Lerp(eff.Stroke, 0.24))
 		})
-		MainGlassGrad.Transparency = NumberSequence.new(0)
-		MainGlassGrad.Enabled = true
+		mainGrad.Transparency = ZERO_NUM_SEQ
+		mainGrad.Enabled = true
 
-		StrokeGlassGrad.Rotation = 45
-		StrokeGlassGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, eff.Accent),
-			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(0.50, eff.Stroke),
-			ColorSequenceKeypoint.new(0.75, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(1, eff.Accent)
+		strokeGrad.Rotation = 45
+		strokeGrad.Color = ColorSequence.new({
+			ck(0, eff.Accent),
+			ck(0.25, WHITE),
+			ck(0.50, eff.Stroke),
+			ck(0.75, WHITE),
+			ck(1, eff.Accent)
 		})
-		StrokeGlassGrad.Transparency = NumberSequence.new(0)
-		StrokeGlassGrad.Enabled = true
+		strokeGrad.Transparency = ZERO_NUM_SEQ
+		strokeGrad.Enabled = true
 
 		for _, item in ipairs(ThemeObjects.CardBg) do
 			if item.Instance and item.Instance.Parent then
@@ -3912,30 +3922,30 @@ ApplyGuiDesignSurface = function()
 		if sideCorner then sideCorner.CornerRadius = UDim.new(0, 2) end
 		if contentCorner then contentCorner.CornerRadius = UDim.new(0, 2) end
 
-		LiquidTopSpecular.Visible = false
-		LiquidCausticOverlay.Visible = false
+		topSpec.Visible = false
+		caustic.Visible = false
 		setLiquidExtrasVisible(false)
-		CyberTopLaser.Visible = false
-		CyberBottomLaser.Visible = false
-		if LiquidBlurEffect then LiquidBlurEffect.Enabled = false end
+		cyberTop.Visible = false
+		cyberBot.Visible = false
+		if FUI.LiquidGlassFX and FUI.LiquidGlassFX.SetPaneActive then FUI.LiquidGlassFX.SetPaneActive(false) end
 
-		MainGlassGrad.Rotation = 90
-		MainGlassGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(36, 39, 46)),
-			ColorSequenceKeypoint.new(0.22, Color3.fromRGB(27, 29, 34)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(21, 23, 28))
+		mainGrad.Rotation = 90
+		mainGrad.Color = ColorSequence.new({
+			ck(0, rgb(36, 39, 46)),
+			ck(0.22, rgb(27, 29, 34)),
+			ck(1, rgb(21, 23, 28))
 		})
-		MainGlassGrad.Transparency = NumberSequence.new(0)
-		MainGlassGrad.Enabled = true
+		mainGrad.Transparency = ZERO_NUM_SEQ
+		mainGrad.Enabled = true
 
-		StrokeGlassGrad.Rotation = 135
-		StrokeGlassGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(185, 192, 206):Lerp(eff.Accent, 0.22)),
-			ColorSequenceKeypoint.new(0.5, eff.Stroke),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(58, 62, 72))
+		strokeGrad.Rotation = 135
+		strokeGrad.Color = ColorSequence.new({
+			ck(0, rgb(185, 192, 206):Lerp(eff.Accent, 0.22)),
+			ck(0.5, eff.Stroke),
+			ck(1, rgb(58, 62, 72))
 		})
-		StrokeGlassGrad.Transparency = NumberSequence.new(0)
-		StrokeGlassGrad.Enabled = true
+		strokeGrad.Transparency = ZERO_NUM_SEQ
+		strokeGrad.Enabled = true
 
 		for _, item in ipairs(ThemeObjects.CardBg) do
 			if item.Instance and item.Instance.Parent then
@@ -3975,14 +3985,14 @@ ApplyGuiDesignSurface = function()
 		if sideCorner then sideCorner.CornerRadius = UDim.new(0, 10) end
 		if contentCorner then contentCorner.CornerRadius = UDim.new(0, 10) end
 
-		LiquidTopSpecular.Visible = false
-		LiquidCausticOverlay.Visible = false
+		topSpec.Visible = false
+		caustic.Visible = false
 		setLiquidExtrasVisible(false)
-		CyberTopLaser.Visible = false
-		CyberBottomLaser.Visible = false
-		if LiquidBlurEffect then LiquidBlurEffect.Enabled = false end
-		MainGlassGrad.Enabled = false
-		StrokeGlassGrad.Enabled = false
+		cyberTop.Visible = false
+		cyberBot.Visible = false
+		if FUI.LiquidGlassFX and FUI.LiquidGlassFX.SetPaneActive then FUI.LiquidGlassFX.SetPaneActive(false) end
+		mainGrad.Enabled = false
+		strokeGrad.Enabled = false
 
 		for _, item in ipairs(ThemeObjects.CardBg) do
 			if item.Instance and item.Instance.Parent then
@@ -4289,6 +4299,7 @@ ApplyGuiDesignSurface = function()
 		end
 	end
 	if FUI.ApplyTelemetryHudStyle then pcall(FUI.ApplyTelemetryHudStyle) end
+end
 end
 
 genv._TR_ApplyGuiDesign = function(designName, showNotif)
@@ -4694,7 +4705,6 @@ FUI.ApplySearchFilter = function()
 		data.Page.Visible = false
 	end
 	if FUI.SearchResultsPage then FUI.SearchResultsPage.Visible = true end
-	if FUI.RefreshSearchCardsVisuals then pcall(FUI.RefreshSearchCardsVisuals, false) end
 	local ctx = FUI.SmartSearch.BuildContext(rawQ)
 	local directHits = {}
 	local relatedHits = {}
@@ -4797,14 +4807,15 @@ FUI.SwitchToTab = function(tabName)
 			if FUI._TabScrollPos[tabName] then
 				data.Page.CanvasPosition = FUI._TabScrollPos[tabName]
 			end
+			local baseY = (FUI._ActiveChipBar and FUI._ActiveChipBar.Visible) and 72 or 46
 			if Config.AnimationsEnabled ~= false and Config.AnimTransitionsEnabled ~= false and Config.GuiPerfMode ~= "Eco" then
 				local yOff = Config.ReducedMotion and (slideDir * 4) or (slideDir * 14)
-				data.Page.Position = UDim2.fromOffset(8, 46 + yOff)
+				data.Page.Position = UDim2.fromOffset(8, baseY + yOff)
 				FUI.SafeTween(data.Page, FUI.TI.TabPage, {
-					Position = UDim2.fromOffset(8, 46)
+					Position = UDim2.fromOffset(8, baseY)
 				}, "transition")
 			else
-				data.Page.Position = UDim2.fromOffset(8, 46)
+				data.Page.Position = UDim2.fromOffset(8, baseY)
 			end
 		end
 	end
@@ -4812,7 +4823,9 @@ FUI.SwitchToTab = function(tabName)
 	if tabName == "Favorites" and FUI.SyncFavoritesVisuals then pcall(FUI.SyncFavoritesVisuals)
 	elseif tabName == "Player Radar" and genv._TR_RefreshRadar then pcall(genv._TR_RefreshRadar)
 	elseif tabName == "Target Fling" and genv._TR_RefreshFling then pcall(genv._TR_RefreshFling)
-	elseif tabName == "Combat" and genv._TR_RefreshTargetAimbotList then pcall(genv._TR_RefreshTargetAimbotList)
+	elseif tabName == "Combat" then
+		if genv._TR_RefreshTargetAimbotList then pcall(genv._TR_RefreshTargetAimbotList) end
+		if FUI.RefreshKatanaSeqList then pcall(FUI.RefreshKatanaSeqList) end
 	elseif tabName == "Executor" and FUI.SyncConsoleUI then pcall(FUI.SyncConsoleUI)
 	elseif tabName == "Emotes & Anims" and FUI.RefreshEmotesTab then pcall(FUI.RefreshEmotesTab)
 	elseif tabName == "Hacker Detector" and genv._TR_RefreshDetectorOrder then pcall(genv._TR_RefreshDetectorOrder) end
@@ -4831,9 +4844,184 @@ local function RefreshAllTabsVisuals()
 end
 table.insert(ThemeObjects.CustomCallbacks, RefreshAllTabsVisuals)
 
+
+do
+	-- Floating Hover Tooltip Engine
+	local tipFrame = Instance.new("Frame")
+	tipFrame.Name = "TR_HoverTooltip"
+	tipFrame.AutomaticSize = Enum.AutomaticSize.XY
+	tipFrame.BackgroundTransparency = 0.08
+	tipFrame.BorderSizePixel = 0
+	tipFrame.Visible = false
+	tipFrame.ZIndex = 120
+	tipFrame.Parent = ScreenGui
+	RegisterThemeObject(tipFrame, "BackgroundColor3", "CardBg")
+	AddCorner(tipFrame, 6)
+	local tipStroke = Instance.new("UIStroke", tipFrame)
+	tipStroke.Thickness = 1.2
+	tipStroke.Transparency = 0.25
+	RegisterThemeObject(tipStroke, "Color", "Accent")
+	local tipPad = Instance.new("UIPadding", tipFrame)
+	tipPad.PaddingTop = UDim.new(0, 4) tipPad.PaddingBottom = UDim.new(0, 4)
+	tipPad.PaddingLeft = UDim.new(0, 8) tipPad.PaddingRight = UDim.new(0, 8)
+	local tipLbl = Instance.new("TextLabel", tipFrame)
+	tipLbl.AutomaticSize = Enum.AutomaticSize.XY
+	tipLbl.BackgroundTransparency = 1
+	tipLbl.Font = Enum.Font.GothamSemibold
+	tipLbl.TextSize = 11
+	tipLbl.ZIndex = 121
+	RegisterThemeObject(tipLbl, "TextColor3", "TextPrimary")
+
+	FUI.AttachTooltip = function(guiObj, text)
+		if not guiObj or not text or text == "" then return end
+		guiObj.MouseEnter:Connect(function()
+			if isClosingPermanently then return end
+			tipLbl.Text = text
+			local mLoc = UserInputService:GetMouseLocation()
+			tipFrame.Position = UDim2.fromOffset(mLoc.X + 14, mLoc.Y + 18)
+			tipFrame.Visible = true
+		end)
+		guiObj.MouseLeave:Connect(function()
+			tipFrame.Visible = false
+		end)
+	end
+
+	-- Active Features Chip Bar (inside ContentContainer, auto-collapses when 0 active)
+	local chipBar = Instance.new("ScrollingFrame", ContentContainer)
+	chipBar.Name = "TR_ActiveChipBar"
+	chipBar.Size = UDim2.new(1, -16, 0, 24)
+	chipBar.Position = UDim2.fromOffset(8, 44)
+	chipBar.BackgroundTransparency = 1
+	chipBar.BorderSizePixel = 0
+	chipBar.ScrollBarThickness = 0
+	chipBar.CanvasSize = UDim2.fromOffset(0, 0)
+	chipBar.AutomaticCanvasSize = Enum.AutomaticSize.X
+	chipBar.ScrollingDirection = Enum.ScrollingDirection.X
+	chipBar.Visible = false
+	chipBar.ZIndex = 8
+	local chipLayout = Instance.new("UIListLayout", chipBar)
+	chipLayout.FillDirection = Enum.FillDirection.Horizontal
+	chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	chipLayout.Padding = UDim.new(0, 5)
+	chipLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	FUI._ActiveChipBar = chipBar
+
+	local function syncPageTopOffsets(hasChips)
+		local topY = hasChips and 72 or 46
+		local subH = hasChips and -80 or -54
+		for _, data in pairs(Tabs) do
+			if data.Page then
+				data.Page.Position = UDim2.fromOffset(8, topY)
+				data.Page.Size = UDim2.new(1, -16, 1, subH)
+			end
+		end
+	end
+
+	local lastChipBarKey = nil
+	FUI.RefreshActiveStatusUI = function()
+		if isClosingPermanently then return end
+		local activeByTab = {}
+		local activeList = {}
+		local seen = {}
+		local nameParts = {}
+		if FUI.SearchCards then
+			for _, cardEntry in ipairs(FUI.SearchCards) do
+				local info = cardEntry and cardEntry.Info
+				if info and info.GetState and info.Toggle and not seen[info.Name] then
+					local ok, st = pcall(info.GetState)
+					if ok and st == true then
+						seen[info.Name] = true
+						local tName = tostring(info.TabName or "")
+						activeByTab[tName] = true
+						table.insert(activeList, info)
+						if #nameParts < 12 then
+							table.insert(nameParts, tostring(info.Name))
+						end
+					end
+				end
+			end
+		end
+		for name, data in pairs(Tabs) do
+			if data.StatusDot then
+				data.StatusDot.Visible = (activeByTab[name] == true)
+			end
+		end
+		local hasChips = (#activeList > 0)
+		local newKey = (Config.Theme or "") .. "|" .. (Config.GuiDesign or "") .. "|" .. table.concat(nameParts, "\31")
+		if newKey == lastChipBarKey then
+			chipBar.Visible = hasChips
+			return
+		end
+		lastChipBarKey = newKey
+		for _, child in ipairs(chipBar:GetChildren()) do
+			if child:IsA("TextButton") then child:Destroy() end
+		end
+		chipBar.Visible = hasChips
+		syncPageTopOffsets(hasChips)
+		if hasChips then
+			local th = GetTheme()
+			local maxChips = math.min(#activeList, 12)
+			for i = 1, maxChips do
+				local item = activeList[i]
+				local shortName = tostring(item.Name):gsub("%s*%b()", "")
+				if #shortName > 18 then shortName = shortName:sub(1, 16) .. ".." end
+				local chip = Instance.new("TextButton", chipBar)
+				chip.LayoutOrder = i
+				chip.AutomaticSize = Enum.AutomaticSize.X
+				chip.Size = UDim2.fromOffset(0, 22)
+				chip.BackgroundColor3 = th.Accent
+				chip.BackgroundTransparency = 0.18
+				chip.BorderSizePixel = 0
+				chip.Font = Enum.Font.GothamBold
+				chip.TextSize = 10
+				chip.TextColor3 = Color3.fromRGB(255, 255, 255)
+				chip.Text = "  " .. shortName .. "  ×  "
+				chip.ZIndex = 9
+				AddCorner(chip, 11)
+				FUI.AttachSpringAndRipple(chip)
+				chip.MouseButton1Click:Connect(function()
+					pcall(item.Toggle)
+					task.defer(FUI.RefreshActiveStatusUI)
+				end)
+			end
+		end
+	end
+
+	-- UI Density Applier (Cozy vs Compact)
+	FUI.ApplyUiDensity = function(mode)
+		local isCompact = (mode == "Compact")
+		Config.UiDensity = isCompact and "Compact" or "Cozy"
+		savedConfig.Settings.UiDensity = Config.UiDensity
+		for _, data in pairs(Tabs) do
+			if data.Button then
+				data.Button.Size = UDim2.new(1, -12, 0, isCompact and 29 or 35)
+			end
+			if data.Page then
+				local lay = data.Page:FindFirstChildOfClass("UIListLayout")
+				if lay then lay.Padding = UDim.new(0, isCompact and 4 or 8) end
+			end
+		end
+	end
+end
+
+local function CreateSidebarGroupLabel(title, order)
+	local gLbl = Instance.new("TextLabel")
+	gLbl.LayoutOrder = order
+	gLbl.Size = UDim2.new(1, -12, 0, 18)
+	gLbl.BackgroundTransparency = 1
+	gLbl.Font = Enum.Font.GothamBold
+	gLbl.TextSize = 10
+	gLbl.TextTransparency = 0.35
+	gLbl.TextXAlignment = Enum.TextXAlignment.Left
+	gLbl.Text = "   " .. string.upper(title)
+	gLbl.Parent = Sidebar
+	RegisterThemeObject(gLbl, "TextColor3", "TextSecondary")
+	return gLbl
+end
+
 local function CreateTab(tabName, iconText, order)
 	local initTh = GetTheme()
-	local isFirst = (order == 1)
+	local isFirst = (tabName == "Appearance & HUD")
 	if isFirst then ActiveTabName = tabName end
 	local TabBtn = Instance.new("TextButton") TabBtn.LayoutOrder = order
 	TabBtn.Size = UDim2.new(1, -12, 0, 35)
@@ -4882,16 +5070,28 @@ local function CreateTab(tabName, iconText, order)
 	local PagePad = Instance.new("UIPadding") PagePad.PaddingTop = UDim.new(0, 4)
 	PagePad.PaddingBottom = UDim.new(0, 10) PagePad.PaddingLeft = UDim.new(0, 4)
 	PagePad.PaddingRight = UDim.new(0, 8) PagePad.Parent = Page
-	Tabs[tabName] = { Button = TabBtn, Page = Page, Indicator = Ind }
+	local StatusDot = Instance.new("Frame", TabBtn)
+	StatusDot.AnchorPoint = Vector2.new(1, 0.5)
+	StatusDot.Position = UDim2.new(1, -10, 0.5, 0)
+	StatusDot.Size = UDim2.fromOffset(7, 7)
+	StatusDot.BackgroundColor3 = Color3.fromRGB(46, 224, 122)
+	StatusDot.BorderSizePixel = 0
+	StatusDot.Visible = false
+	StatusDot.ZIndex = 8
+	AddCorner(StatusDot, 4)
+	Tabs[tabName] = { Button = TabBtn, Page = Page, Indicator = Ind, StatusDot = StatusDot }
 	TabBtn.MouseButton1Click:Connect(function()
 		FUI.SwitchToTab(tabName)
 	end)
 	return Page end
 local function CreateSectionHeader(parent, title, order)
-	local Header = Instance.new("TextLabel")
-	Header.LayoutOrder = order Header.Size = UDim2.new(1, 0, 0, 24) Header.BackgroundTransparency = 1
-	Header.Font = Enum.Font.GothamBold Header.TextSize = 14 Header.TextXAlignment = Enum.TextXAlignment.Left
+	local Header = Instance.new("TextButton")
+	Header.Name = "_TRSectionHeader"
+	Header.LayoutOrder = order Header.Size = UDim2.new(1, 0, 0, 26) Header.BackgroundTransparency = 1
+	Header.BorderSizePixel = 0 Header.AutoButtonColor = false
+	Header.Font = Enum.Font.GothamBold Header.TextSize = 13 Header.TextXAlignment = Enum.TextXAlignment.Left
 	Header.Text = "   " .. title Header.Parent = parent RegisterThemeObject(Header, "TextColor3", "Accent")
+	Header:SetAttribute("_TRSectionHeader", true)
 	local Bar = Instance.new("Frame", Header)
 	Bar.AnchorPoint = Vector2.new(0, 0.5)
 	Bar.Position = UDim2.new(0, 2, 0.5, 0)
@@ -4899,13 +5099,81 @@ local function CreateSectionHeader(parent, title, order)
 	Bar.BorderSizePixel = 0
 	RegisterThemeObject(Bar, "BackgroundColor3", "Accent")
 	AddCorner(Bar, 3)
+	local Chev = Instance.new("TextLabel", Header)
+	Chev.AnchorPoint = Vector2.new(1, 0.5)
+	Chev.Position = UDim2.new(1, -6, 0.5, 0)
+	Chev.Size = UDim2.fromOffset(20, 20)
+	Chev.BackgroundTransparency = 1
+	Chev.Font = Enum.Font.GothamBold
+	Chev.TextSize = 11
+	Chev.Text = "v"
+	RegisterThemeObject(Chev, "TextColor3", "TextSecondary")
+	local secKey = tostring((FUI.PageToTabName and FUI.PageToTabName[parent]) or "Tab") .. ":" .. tostring(title)
+	local collapsed = (type(savedConfig.CollapsedSections) == "table" and savedConfig.CollapsedSections[secKey] == true)
+	local function applyAccordion(isCol)
+		Chev.Text = isCol and ">" or "v"
+		local nextHeaderOrder = math.huge
+		for _, ch in ipairs(parent:GetChildren()) do
+			if ch ~= Header and ch:IsA("GuiObject") and ch:GetAttribute("_TRSectionHeader") == true then
+				if ch.LayoutOrder > order and ch.LayoutOrder < nextHeaderOrder then
+					nextHeaderOrder = ch.LayoutOrder
+				end
+			end
+		end
+		for _, ch in ipairs(parent:GetChildren()) do
+			if ch ~= Header and ch:IsA("GuiObject") and not ch:GetAttribute("_TRSectionHeader") then
+				if ch.LayoutOrder > order and ch.LayoutOrder < nextHeaderOrder then
+					if isCol then
+						if ch:GetAttribute("_TRSecHidden") ~= true then
+							ch:SetAttribute("_TRPreColVis", ch.Visible)
+							ch:SetAttribute("_TRSecHidden", true)
+						end
+						ch.Visible = false
+					else
+						if ch:GetAttribute("_TRSecHidden") == true then
+							local preVis = ch:GetAttribute("_TRPreColVis")
+							ch.Visible = (preVis == nil) and true or preVis
+							ch:SetAttribute("_TRPreColVis", nil)
+							ch:SetAttribute("_TRSecHidden", nil)
+						else
+							ch.Visible = true
+						end
+					end
+				end
+			end
+		end
+	end
+	Header.MouseButton1Click:Connect(function()
+		collapsed = not collapsed
+		if type(savedConfig.CollapsedSections) ~= "table" then savedConfig.CollapsedSections = {} end
+		savedConfig.CollapsedSections[secKey] = collapsed and true or nil
+		applyAccordion(collapsed)
+		SaveConfig(false)
+	end)
+	if collapsed then task.defer(function() applyAccordion(true) end) end
 	return Header
 end
 local function CreateCard(parent, height, order)
 	local Card = Instance.new("Frame")
 	Card.LayoutOrder = order Card.Size = UDim2.new(1, 0, 0, height) Card.BackgroundTransparency = 0.12
 	Card.BorderSizePixel = 0 Card.ClipsDescendants = true Card.Parent = parent RegisterThemeObject(Card, "BackgroundColor3", "CardBg")
-	AddCorner(Card, 8) local Stroke = Instance.new("UIStroke") Stroke.Thickness = 1
+	AddCorner(Card, 8)
+	local TopSheen = Instance.new("Frame", Card)
+	TopSheen.Name = "_TRTopSheen"
+	TopSheen.Size = UDim2.new(1, -20, 0, 1)
+	TopSheen.Position = UDim2.fromOffset(10, 0)
+	TopSheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	TopSheen.BackgroundTransparency = 0.78
+	TopSheen.BorderSizePixel = 0
+	local sheenGrad = Instance.new("UIGradient", TopSheen)
+	sheenGrad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, 0.25),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(0.75, 0.25),
+		NumberSequenceKeypoint.new(1, 1)
+	})
+	local Stroke = Instance.new("UIStroke") Stroke.Thickness = 1
 	Stroke.Transparency = 0.6 Stroke.Parent = Card RegisterThemeObject(Stroke, "Color", "Stroke")
 	Card.MouseEnter:Connect(function()
 		if Config.AnimHoverEnabled == false then return end
@@ -4921,7 +5189,9 @@ local function CreateCard(parent, height, order)
 		FUI.SafeTween(Stroke, FUI.TI.HoverOut, { Transparency = restTrans, Thickness = 1.0, Color = th.Stroke }, "hover")
 	end)
 	return Card
-end local RightNotifHolder = Instance.new("Frame")
+end
+do
+local RightNotifHolder = Instance.new("Frame")
 RightNotifHolder.Name = "TR_RightNotifications"
 RightNotifHolder.AnchorPoint = Vector2.new(1, 1)
 RightNotifHolder.Position = UDim2.new(1, -16, 1, -18)
@@ -5180,10 +5450,15 @@ NotifyFeatureToggle = function(rawName, isEnabled)
 		end
 	end)
 end
+end
 
-local STAR_EMPTY = utf8.char(0x2606)
-local STAR_FILLED = utf8.char(0x2605)
-local STAR_GOLD = Color3.fromRGB(255, 210, 45)
+FUI._Sym = {
+	StarEmpty = utf8.char(0x2606),
+	StarFilled = utf8.char(0x2605),
+	StarGold = Color3.fromRGB(255, 210, 45),
+	CircleEmpty = U(0x25CB),
+	CircleFilled = U(0x25CF),
+}
 FUI.FavoriteRegistry = {}
 FUI.FavoriteOrder = {}
 FUI.StarButtons = {}
@@ -5204,8 +5479,8 @@ FUI.SyncAllStarButtons = function(funcName)
 			if btn and btn.Parent then
 				writeIdx = writeIdx + 1
 				if writeIdx ~= i then list[writeIdx] = btn end
-				btn.Text = isFav and STAR_FILLED or STAR_EMPTY
-				btn.TextColor3 = isFav and STAR_GOLD or th.TextSecondary
+				btn.Text = isFav and FUI._Sym.StarFilled or FUI._Sym.StarEmpty
+				btn.TextColor3 = isFav and FUI._Sym.StarGold or th.TextSecondary
 			end
 		end
 		for i = #list, writeIdx + 1, -1 do list[i] = nil end
@@ -5237,8 +5512,6 @@ FUI.ToggleFavoriteFunction = function(funcName)
 	end
 end
 
-local CIRCLE_EMPTY = U(0x25CB)
-local CIRCLE_FILLED = U(0x25CF)
 FUI.RadialCircleButtons = {}
 
 FUI.IsItemInRadialWheel = function(itemKey)
@@ -5259,7 +5532,7 @@ FUI.SyncAllRadialCircleButtons = function(targetKey)
 			if b and b.Parent then
 				writeIdx = writeIdx + 1
 				if writeIdx ~= i then list[writeIdx] = b end
-				b.Text = pinned and CIRCLE_FILLED or CIRCLE_EMPTY
+				b.Text = pinned and FUI._Sym.CircleFilled or FUI._Sym.CircleEmpty
 				b.TextColor3 = pinned and th.Accent or th.TextSecondary
 			end
 		end
@@ -5389,10 +5662,21 @@ FUI.CreateRadialCircleButton = function(parent, itemKey, pos, size, displayLabel
 	cBtn.Parent = parent
 	local csc = Instance.new("UIScale", cBtn)
 	csc.Scale = 1
-	if not FUI.RadialCircleButtons[itemKey] then FUI.RadialCircleButtons[itemKey] = {} end
-	table.insert(FUI.RadialCircleButtons[itemKey], cBtn)
+	local circleList = FUI.RadialCircleButtons[itemKey]
+	if not circleList then
+		circleList = {}
+		FUI.RadialCircleButtons[itemKey] = circleList
+	else
+		local w = 0
+		for i = 1, #circleList do
+			local b = circleList[i]
+			if b and b.Parent then w = w + 1 if w ~= i then circleList[w] = b end end
+		end
+		for i = #circleList, w + 1, -1 do circleList[i] = nil end
+	end
+	table.insert(circleList, cBtn)
 	local pinned = FUI.IsItemInRadialWheel(itemKey)
-	cBtn.Text = pinned and CIRCLE_FILLED or CIRCLE_EMPTY
+	cBtn.Text = pinned and FUI._Sym.CircleFilled or FUI._Sym.CircleEmpty
 	cBtn.TextColor3 = pinned and GetTheme().Accent or GetTheme().TextSecondary
 	cBtn.MouseButton1Click:Connect(function()
 		csc.Scale = 1.35
@@ -5417,11 +5701,22 @@ FUI.CreateFavoriteStarButton = function(parent, funcName, pos, size)
 	btn.Parent = parent
 	local sc = Instance.new("UIScale", btn)
 	sc.Scale = 1
-	if not FUI.StarButtons[funcName] then FUI.StarButtons[funcName] = {} end
-	table.insert(FUI.StarButtons[funcName], btn)
+	local starList = FUI.StarButtons[funcName]
+	if not starList then
+		starList = {}
+		FUI.StarButtons[funcName] = starList
+	else
+		local w = 0
+		for i = 1, #starList do
+			local b = starList[i]
+			if b and b.Parent then w = w + 1 if w ~= i then starList[w] = b end end
+		end
+		for i = #starList, w + 1, -1 do starList[i] = nil end
+	end
+	table.insert(starList, btn)
 	local isFav = FUI.IsFunctionFavorited(funcName)
-	btn.Text = isFav and STAR_FILLED or STAR_EMPTY
-	btn.TextColor3 = isFav and STAR_GOLD or GetTheme().TextSecondary
+	btn.Text = isFav and FUI._Sym.StarFilled or FUI._Sym.StarEmpty
+	btn.TextColor3 = isFav and FUI._Sym.StarGold or GetTheme().TextSecondary
 	btn.MouseButton1Click:Connect(function()
 		sc.Scale = 1.35
 		FUI.SafeTween(sc, FUI.TI.ToggleKnob, { Scale = 1.0 })
@@ -5452,7 +5747,10 @@ FUI.SyncFavoritesVisuals = function()
 end
 table.insert(ThemeObjects.CustomCallbacks, FUI.SyncFavoritesVisuals)
 
-FUI.RegisterSearchFunction = function(info)
+FUI.RegisterSearchFunction = function(info, tabArg, _, _, _, kwArg)
+	if type(info) == "string" then
+		info = { Name = info, TabName = tabArg or "Appearance & HUD", Keywords = kwArg or "" }
+	end
 	if not FUI.SearchResultsPage or not info or not info.Name then return end
 	local idx = #FUI.SearchCards + 1
 	local sCard = CreateCard(FUI.SearchResultsPage, 46, info.Priority or (100 + idx))
@@ -5557,6 +5855,7 @@ local function CreateToggle(parent, labelText, initialValue, order, callback)
 		elseif FUI.RefreshSearchCardsVisuals then
 			pcall(FUI.RefreshSearchCardsVisuals, false)
 		end
+		if FUI.RefreshActiveStatusUI then task.defer(FUI.RefreshActiveStatusUI) end
 	end
 	FUI.ToggleHandles[labelText] = SetState
 	ToggleBtn.MouseButton1Click:Connect(function() SetState(not state, true) end)
@@ -5625,11 +5924,9 @@ local function CreateSlider(parent, labelText, minVal, maxVal, initialVal, order
 			sliding = true
 			FUI.SafeTween(Thumb, FUI.TI.HoverIn, { Size = UDim2.fromOffset(21, 21) })
 			UpdateFromInput(input.Position.X)
-			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then
-					sliding = false
-					FUI.SafeTween(Thumb, FUI.TI.HoverOut, { Size = UDim2.fromOffset(16, 16) })
-				end
+			_TR_SVC.ConnectInputEnd(input, function()
+				sliding = false
+				FUI.SafeTween(Thumb, FUI.TI.HoverOut, { Size = UDim2.fromOffset(16, 16) })
 			end)
 		end
 	end)
@@ -5652,21 +5949,28 @@ local function CreateSlider(parent, labelText, minVal, maxVal, initialVal, order
 			lastVal = clamped
 			FUI.SafeTween(Fill, FUI.TI.SliderSet, { Size = UDim2.fromScale((clamped - minVal) / (maxVal - minVal), 1) })
 			ValueLabel.Text = tostring(clamped) end } end
-local Tab1_Dashboard = CreateTab("Appearance & HUD", "🎨", 1)
-local Tab0_Favorite  = CreateTab("Favorites", STAR_FILLED, 2)
-local Tab7_Visuals   = CreateTab("Combat", "🎯", 3)
-FUI.Tab_VisualsWorld = CreateTab("Visuals & World", "👁️", 4)
-local Tab5_Flight    = CreateTab("Movement", "🏃", 5)
-local Tab3_Radar     = CreateTab("Player Radar", "📡", 6)
-local Tab2_Waypoints = CreateTab("Teleport & Items", "📍", 7)
+CreateSidebarGroupLabel("Core", 1)
+local Tab1_Dashboard = CreateTab("Appearance & HUD", "🎨", 2)
+local Tab0_Favorite  = CreateTab("Favorites", FUI._Sym.StarFilled, 3)
+
+CreateSidebarGroupLabel("Combat & World", 10)
+local Tab7_Visuals   = CreateTab("Combat", "🎯", 11)
+FUI.Tab_VisualsWorld = CreateTab("Visuals & World", "👁️", 12)
+local Tab5_Flight    = CreateTab("Movement", "🏃", 13)
+local Tab3_Radar     = CreateTab("Player Radar", "📡", 14)
+local Tab2_Waypoints = CreateTab("Teleport & Items", "📍", 15)
 local Tab4_Items     = Tab2_Waypoints
-local Tab6_Instant   = CreateTab("Target Fling", "⚡", 8)
-local Tab9_Detector  = CreateTab("Hacker Detector", "🛡️", 9)
-local Tab10_Avatar   = CreateTab("Avatar Changer", "👑", 10)
-local Tab12_Emotes   = CreateTab("Emotes & Anims", "✨", 11)
-FUI.Tab13_Macro      = CreateTab("Macros", "🤖", 12)
-FUI.Tab_Controls     = CreateTab("Controls & Keys", "⚙️", 13)
-local Tab8_Executor  = CreateTab("Executor", "💻", 14)
+
+CreateSidebarGroupLabel("Players & Fun", 20)
+local Tab6_Instant   = CreateTab("Target Fling", "⚡", 21)
+local Tab9_Detector  = CreateTab("Hacker Detector", "🛡️", 22)
+local Tab10_Avatar   = CreateTab("Avatar Changer", "👑", 23)
+local Tab12_Emotes   = CreateTab("Emotes & Anims", "✨", 24)
+
+CreateSidebarGroupLabel("System", 30)
+FUI.Tab13_Macro      = CreateTab("Macros", "🤖", 31)
+FUI.Tab_Controls     = CreateTab("Controls & Keys", "⚙️", 32)
+local Tab8_Executor  = CreateTab("Executor", "💻", 33)
 
 do
 	local favHdr = CreateSectionHeader(Tab0_Favorite, 'Favorite Functions (Click <font color="#FFD43B">★</font> on any toggle across tabs to pin here)', 1)
@@ -5705,8 +6009,8 @@ do
 					unstarBtn.BorderSizePixel = 0
 					unstarBtn.Font = Enum.Font.GothamBold
 					unstarBtn.TextSize = 18
-					unstarBtn.Text = STAR_FILLED
-					unstarBtn.TextColor3 = STAR_GOLD
+					unstarBtn.Text = FUI._Sym.StarFilled
+					unstarBtn.TextColor3 = FUI._Sym.StarGold
 					unstarBtn.MouseButton1Click:Connect(function()
 						FUI.ToggleFavoriteFunction(funcName)
 					end)
@@ -5743,7 +6047,7 @@ do
 		end
 		FavCountLbl.Text = '<font color="#FFD43B">★</font> Pinned Favorites: ' .. tostring(count)
 		if count == 0 then
-			local emptyLbl = MakeLabel(FavListContainer, UDim2.new(1, -12, 0, 42), nil, "No favorite functions pinned yet! Go to any tab and click the small " .. STAR_EMPTY .. " star next to any toggle to pin it here.", Enum.Font.GothamSemibold, 11, "TextSecondary", Enum.TextXAlignment.Center)
+			local emptyLbl = MakeLabel(FavListContainer, UDim2.new(1, -12, 0, 42), nil, "No favorite functions pinned yet! Go to any tab and click the small " .. FUI._Sym.StarEmpty .. " star next to any toggle to pin it here.", Enum.Font.GothamSemibold, 11, "TextSecondary", Enum.TextXAlignment.Center)
 			emptyLbl.TextWrapped = true
 		end
 	end
@@ -5756,7 +6060,7 @@ do
 		NotifyFeatureToggle("Cleared All Favorites", false)
 	end)
 end
-local PerfLabel, CursorUnlockedOverride, SetMouseLockState, ActiveKeybindCaptureCallback, TryAssignUniqueKeybind
+local PerfLabel, CursorUnlockedOverride, SetMouseLockState, TryAssignUniqueKeybind
 local GetRootPart, GetCharacterFromPlayer, GetCachedCharBaseParts, freezePosition, lastSafeAntiFlingCF, SafeTeleportToCoords
 local function SetupTab1()
 local RefreshMouseLockUI
@@ -5863,6 +6167,90 @@ TryAssignUniqueKeybind = function(keyName, slotId, applyFn, refreshFn, btnObj)
 	if refreshFn then refreshFn() end
 	SaveConfig(false)
 	return true
+end
+CreateSectionHeader(Tab1_Dashboard, "Quick Profiles & Layout Density", -7)
+do
+	local ProfileCard = CreateCard(Tab1_Dashboard, 76, -6)
+	local pRow = Instance.new("Frame", ProfileCard)
+	pRow.Size = UDim2.new(1, -16, 0, 28)
+	pRow.Position = UDim2.fromOffset(8, 8)
+	pRow.BackgroundTransparency = 1
+	local pGrid = Instance.new("UIGridLayout", pRow)
+	pGrid.CellSize = UDim2.new(0.25, -4, 0, 28)
+	pGrid.CellPadding = UDim2.fromOffset(5, 0)
+	pGrid.SortOrder = Enum.SortOrder.LayoutOrder
+
+	local function setToggleSafe(name, state)
+		local fn = FUI.ToggleHandles and FUI.ToggleHandles[name]
+		if fn then pcall(fn, state, true) end
+	end
+
+	local pvpBtn = MakeButton(pRow, UDim2.fromOffset(0, 28), nil, "⚔️ PvP", "Accent", 11)
+	local farmBtn = MakeButton(pRow, UDim2.fromOffset(0, 28), nil, "🌾 Farm", "PanelBg", 11)
+	local fpsBtn = MakeButton(pRow, UDim2.fromOffset(0, 28), nil, "🚀 Max FPS", "PanelBg", 11)
+	local cleanBtn = MakeButton(pRow, UDim2.fromOffset(0, 28), nil, "🧼 Clean", "AccentDark", 11)
+
+	pvpBtn.MouseButton1Click:Connect(function()
+		setToggleSafe("Strong Lock (Instant Snap)", true)
+		setToggleSafe("Wall Check (Visibility)", true)
+		setToggleSafe("Show FOV Circle", true)
+		setToggleSafe("Katana Deflect Alert & Pause", true)
+		setToggleSafe("Auto-Unstick at 0 HP", true)
+		setToggleSafe("Health & Shield Bars", true)
+		setToggleSafe("Anti-Fling Shield", true)
+		if NotifyFeatureToggle then NotifyFeatureToggle("Profile Applied: PvP Mode", true) end
+	end)
+	farmBtn.MouseButton1Click:Connect(function()
+		setToggleSafe("Auto Item Vacuum", true)
+		setToggleSafe("Instant Interactions", true)
+		setToggleSafe("Anti-AFK Protection", true)
+		setToggleSafe("3D Waypoint Beacons", true)
+		setToggleSafe("Anti-Fling Shield", true)
+		if NotifyFeatureToggle then NotifyFeatureToggle("Profile Applied: Farm Mode", true) end
+	end)
+	fpsBtn.MouseButton1Click:Connect(function()
+		setToggleSafe("FPS Booster (Low Graphics)", true)
+		setToggleSafe("Background Power Saver", true)
+		if FUI.ApplyGuiPerfMode then pcall(FUI.ApplyGuiPerfMode, "Balanced", true) end
+		Config.AnimationQuality = "Low"
+		savedConfig.Settings.AnimationQuality = "Low"
+		if FUI.RebuildAnimationPresets then FUI.RebuildAnimationPresets() end
+		if FUI.RefreshAnimSettingsUI then FUI.RefreshAnimSettingsUI() end
+		SaveConfig(false)
+		if NotifyFeatureToggle then NotifyFeatureToggle("Profile Applied: Max FPS", true) end
+	end)
+	cleanBtn.MouseButton1Click:Connect(function()
+		if FUI.SoftResetAll then pcall(FUI.SoftResetAll) end
+	end)
+
+	local dRow = Instance.new("Frame", ProfileCard)
+	dRow.Size = UDim2.new(1, -16, 0, 26)
+	dRow.Position = UDim2.fromOffset(8, 42)
+	dRow.BackgroundTransparency = 1
+	MakeLabel(dRow, UDim2.new(0.46, -4, 1, 0), UDim2.fromOffset(2, 0), "Layout Density (Ctrl+F = Search):", Enum.Font.GothamSemibold, 11, "TextSecondary", Enum.TextXAlignment.Left)
+	local cozyBtn = MakeButton(dRow, UDim2.new(0.27, -3, 0, 26), UDim2.new(0.46, 0, 0, 0), "Cozy", "Accent", 10)
+	local compactBtn = MakeButton(dRow, UDim2.new(0.27, -2, 0, 26), UDim2.new(0.73, 3, 0, 0), "Compact", "PanelBg", 10)
+
+	local function refreshDensityUI()
+		local th = GetTheme()
+		local isComp = (Config.UiDensity == "Compact")
+		FUI.TweenButtonState(cozyBtn, (not isComp) and th.Accent or th.PanelBg, (not isComp) and Color3.fromRGB(245, 245, 250) or th.TextPrimary, not isComp)
+		FUI.TweenButtonState(compactBtn, isComp and th.Accent or th.PanelBg, isComp and Color3.fromRGB(245, 245, 250) or th.TextPrimary, isComp)
+	end
+	cozyBtn.MouseButton1Click:Connect(function()
+		FUI.ApplyUiDensity("Cozy") refreshDensityUI() SaveConfig(false)
+	end)
+	compactBtn.MouseButton1Click:Connect(function()
+		FUI.ApplyUiDensity("Compact") refreshDensityUI() SaveConfig(false)
+	end)
+	table.insert(ThemeObjects.CustomCallbacks, refreshDensityUI)
+	refreshDensityUI()
+	if FUI.AttachTooltip then
+		FUI.AttachTooltip(pvpBtn, "Enables Strong Lock, Wall Check, Katana Pause, Health Bars & Anti-Fling")
+		FUI.AttachTooltip(farmBtn, "Enables Item Vacuum, Instant Interactions, Anti-AFK & 3D Beacons")
+		FUI.AttachTooltip(fpsBtn, "Enables FPS Booster, Low Animation Quality & Background Power Saver")
+		FUI.AttachTooltip(cleanBtn, "Soft resets active visuals, physics, and automation")
+	end
 end
 CreateSectionHeader(Tab1_Dashboard, "Interface Style", -5)
 local DesignCard = CreateCard(Tab1_Dashboard, 0, -4)
@@ -6124,9 +6512,10 @@ do
 		Config.ReducedMotion = false savedConfig.Settings.ReducedMotion = false
 		commitAnimSettings()
 	end)
+	FUI.RefreshAnimSettingsUI = refreshAnimSettingsUI
 	table.insert(ThemeObjects.CustomCallbacks, refreshAnimSettingsUI)
 	if FUI.RegisterSearchFunction then
-		FUI.RegisterSearchFunction("Animation Settings (Quality, Speed, Spring & Reduced Motion)", "Appearance & HUD", AnimSettingsCard, nil, nil, "animation speed spring hover transitions decorative reduced motion quality")
+		FUI.RegisterSearchFunction({ Name = "Animation Settings (Quality, Speed & Spring)", TabName = "Appearance & HUD", Keywords = "animation speed spring hover transitions decorative reduced motion quality", Priority = 14 })
 	end
 	refreshAnimSettingsUI()
 end
@@ -6206,7 +6595,7 @@ for idx, pOpt in ipairs(GuiPerfOptions) do
 end
 RefreshGuiPerfButtons()
 if FUI.RegisterSearchFunction then
-	FUI.RegisterSearchFunction("Interface Performance Mode", "Appearance & HUD", GuiPerfCard, nil, nil, "fps eco efficient balanced ultra gui priority blur animations performance")
+	FUI.RegisterSearchFunction({ Name = "Interface Performance Mode", TabName = "Appearance & HUD", Keywords = "fps eco efficient balanced ultra gui priority blur animations performance", Priority = 15 })
 end
 CreateSectionHeader(FUI.Tab_Controls, "Emergency Stop & Menu Key", 1)
 do
@@ -6419,7 +6808,7 @@ do
 	end)
 
 	if FUI.RegisterSearchFunction then
-		FUI.RegisterSearchFunction("Emergency Stop & Menu Key", "Controls & Keys", EmergencyCard, nil, nil, "emergency stop pause resume freeze unstick gui minimize maximize keybind shortcut x")
+		FUI.RegisterSearchFunction({ Name = "Emergency Stop (Pause / Resume All)", TabName = "Controls & Keys", Keywords = "emergency stop pause resume freeze unstick gui minimize maximize keybind shortcut x", Priority = 5, GetState = function() return FUI._EmergencyPaused == true end, Toggle = function() if FUI.ToggleEmergencyStop then FUI.ToggleEmergencyStop() end end })
 	end
 	refreshEmergencyAndGuiKeyUI()
 end
@@ -6434,14 +6823,16 @@ CreateSectionHeader(FUI.Tab_Controls, "Mouse Lock (Shift Lock)", 3)
 local MouseLockCard = CreateCard(FUI.Tab_Controls, 94, 4)
 FUI.CreateFavoriteStarButton(MouseLockCard, "Mouse Lock (Shift Lock)", UDim2.new(1, -30, 0, 13), UDim2.fromOffset(24, 24))
 local mouseLockToggleBtn = Instance.new("TextButton", MouseLockCard)
-mouseLockToggleBtn.Size = UDim2.new(0.5, -14, 0, 34)
+mouseLockToggleBtn.Size = UDim2.new(0.5, -24, 0, 34)
 mouseLockToggleBtn.Position = UDim2.fromOffset(10, 10) mouseLockToggleBtn.Font = Enum.Font.GothamBold
 mouseLockToggleBtn.TextSize = 12 mouseLockToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+mouseLockToggleBtn.TextTruncate = Enum.TextTruncate.AtEnd
 AddCorner(mouseLockToggleBtn, 6) FUI.AttachSpringAndRipple(mouseLockToggleBtn)
 local mouseLockStatusLbl = Instance.new("TextLabel", MouseLockCard)
-mouseLockStatusLbl.Size = UDim2.new(0.5, -14, 0, 34)
-mouseLockStatusLbl.Position = UDim2.new(0.5, 4, 0, 10) mouseLockStatusLbl.BackgroundTransparency = 0.15
+mouseLockStatusLbl.Size = UDim2.new(0.5, -24, 0, 34)
+mouseLockStatusLbl.Position = UDim2.new(0.5, -8, 0, 10) mouseLockStatusLbl.BackgroundTransparency = 0.15
 mouseLockStatusLbl.Font = Enum.Font.GothamSemibold mouseLockStatusLbl.TextSize = 12
+mouseLockStatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
 mouseLockStatusLbl.Text = "Shift Lock: INACTIVE"
 RegisterThemeObject(mouseLockStatusLbl, "BackgroundColor3", "PanelBg")
 RegisterThemeObject(mouseLockStatusLbl, "TextColor3", "TextPrimary") AddCorner(mouseLockStatusLbl, 6)
@@ -6642,7 +7033,7 @@ table.insert(Connections, player.CharacterAdded:Connect(function(newChar) task.w
 	if Config.AntiCheatBypass ~= false then DisableAntiCheatSignals(newChar) end end))
 FUI.SessionStartClock = os.clock()
 FUI.AntiAfkSaves = 0
-table.insert(Connections, player.Idled:Connect(function() if Config.AntiAFK then pcall(function()
+table.insert(Connections, player.Idled:Connect(function() if Config.AntiAFK and VirtualUser then pcall(function()
 	VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new())
 	FUI.AntiAfkSaves = (FUI.AntiAfkSaves or 0) + 1
 	if FUI.UpdateSessionUptimeLabel then FUI.UpdateSessionUptimeLabel() end
@@ -6652,10 +7043,11 @@ CreateSectionHeader(Tab1_Dashboard, "Performance & HUD", 16)
 do
 	local fpsOrigLighting = nil
 	local fpsOrigTerrain = nil
-	local fpsOrigEffects = {}
-	local fpsOrigParticles = {}
-	local fpsOrigParts = {}
+	local fpsOrigEffects = setmetatable({}, { __mode = "k" })
+	local fpsOrigParticles = setmetatable({}, { __mode = "k" })
+	local fpsOrigParts = setmetatable({}, { __mode = "k" })
 	local fpsAddedConn = nil
+	local fpsGen = 0
 
 	local function IsInAnyPlayerCharacter(inst)
 		for _, plr in ipairs(Players:GetPlayers()) do
@@ -6673,7 +7065,7 @@ do
 		elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("Fire") or inst:IsA("Smoke") or inst:IsA("Sparkles") then
 			if fpsOrigParticles[inst] == nil then fpsOrigParticles[inst] = inst.Enabled end
 			pcall(function() inst.Enabled = false end)
-		elseif inst:IsA("BasePart") and inst.Name ~= "TR_FakeFloor" and not inst:IsA("Terrain") then
+		elseif inst:IsA("BasePart") and inst.Name ~= "TR_FakeFloor" and inst.Name ~= "TR_WPBeam" and inst.Name ~= "TR_WPRing" and not inst:IsA("Terrain") then
 			if IsInAnyPlayerCharacter(inst) then return end
 			if not fpsOrigParts[inst] then
 				fpsOrigParts[inst] = { Material = inst.Material, CastShadow = inst.CastShadow, Reflectance = inst.Reflectance }
@@ -6687,6 +7079,8 @@ do
 	end
 
 	FUI.ApplyFpsBooster = function()
+		fpsGen = fpsGen + 1
+		local myGen = fpsGen
 		if not fpsOrigLighting then
 			fpsOrigLighting = {
 				GlobalShadows = Lighting.GlobalShadows,
@@ -6722,7 +7116,7 @@ do
 		task.spawn(function()
 			local list = workspace:GetDescendants()
 			for i = 1, #list do
-				if not Config.FpsBoosterEnabled or isClosingPermanently then break end
+				if myGen ~= fpsGen or not Config.FpsBoosterEnabled or isClosingPermanently then break end
 				OptimizeSingleInstance(list[i])
 				if i % 350 == 0 then RunService.Heartbeat:Wait() end
 			end
@@ -6738,6 +7132,7 @@ do
 	end
 
 	FUI.RestoreFpsBooster = function()
+		fpsGen = fpsGen + 1
 		if fpsAddedConn then
 			_TR_SVC.SafeDisconnect(fpsAddedConn)
 			fpsAddedConn = nil
@@ -7116,9 +7511,7 @@ do
 			hudDragging = true
 			hudDragStart = inp.Position
 			hudStartPos = TelemetryHud.Position
-			inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then hudDragging = false end
-			end)
+			_TR_SVC.ConnectInputEnd(inp, function() hudDragging = false end)
 		end
 	end)
 	hudResizeHandle.InputBegan:Connect(function(inp)
@@ -7127,16 +7520,14 @@ do
 			hudResizing = true
 			hudResizeStart = inp.Position
 			hudStartSize = TelemetryHud.AbsoluteSize
-			inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then
-					hudResizing = false
-					Config.TelemetryHudWidth = math.floor(TelemetryHud.AbsoluteSize.X + 0.5)
-					Config.TelemetryHudHeight = math.floor(TelemetryHud.AbsoluteSize.Y + 0.5)
-					hudExpandedH = Config.TelemetryHudHeight
-					savedConfig.Settings.TelemetryHudWidth = Config.TelemetryHudWidth
-					savedConfig.Settings.TelemetryHudHeight = Config.TelemetryHudHeight
-					SaveConfig(false)
-				end
+			_TR_SVC.ConnectInputEnd(inp, function()
+				hudResizing = false
+				Config.TelemetryHudWidth = math.floor(TelemetryHud.AbsoluteSize.X + 0.5)
+				Config.TelemetryHudHeight = math.floor(TelemetryHud.AbsoluteSize.Y + 0.5)
+				hudExpandedH = Config.TelemetryHudHeight
+				savedConfig.Settings.TelemetryHudWidth = Config.TelemetryHudWidth
+				savedConfig.Settings.TelemetryHudHeight = Config.TelemetryHudHeight
+				SaveConfig(false)
 			end)
 		end
 	end)
@@ -7207,16 +7598,20 @@ do
 	end)
 
 	FUI.TelemetryHudFrame = TelemetryHud
+	local COL_TELEM_GOOD = Color3.fromRGB(52, 228, 134)
+	local COL_TELEM_WARN = Color3.fromRGB(255, 198, 66)
+	local COL_TELEM_BAD = Color3.fromRGB(245, 82, 92)
+	local lastSparkRatios, lastSparkCols = {}, {}
 	FUI.UpdateTelemetryHud = function(fpsVal, pingMs, rootPart, badgesText)
 		if not TelemetryHud or not TelemetryHud.Visible or isClosingPermanently or FUI.IsWindowUnfocused then return end
 		local fpsNum = tonumber(fpsVal) or 0
 		local pingNum = tonumber(pingMs) or 0
-		local fpsCol = (fpsNum >= 50 and Color3.fromRGB(52, 228, 134))
-			or (fpsNum >= 30 and Color3.fromRGB(255, 198, 66))
-			or Color3.fromRGB(245, 82, 92)
-		local pingCol = (pingNum <= 85 and Color3.fromRGB(52, 228, 134))
-			or (pingNum <= 160 and Color3.fromRGB(255, 198, 66))
-			or Color3.fromRGB(245, 82, 92)
+		local fpsCol = (fpsNum >= 50 and COL_TELEM_GOOD)
+			or (fpsNum >= 30 and COL_TELEM_WARN)
+			or COL_TELEM_BAD
+		local pingCol = (pingNum <= 85 and COL_TELEM_GOOD)
+			or (pingNum <= 160 and COL_TELEM_WARN)
+			or COL_TELEM_BAD
 		hudStatusDot.BackgroundColor3 = fpsCol
 
 		local elapsed = math.max(0, math.floor(os.clock() - (FUI.SessionStartClock or os.clock())))
@@ -7253,11 +7648,18 @@ do
 			local v = sparkHistory[si] or 0
 			local ratio = math.clamp(v / ceiling, 0, 1)
 			local bar = sparkBars[si]
-			FUI.SafeTween(bar, FUI.TI.SliderSet, { Size = UDim2.new(1 / SPARK_COUNT, -2, ratio, 0) })
+			if math.abs((lastSparkRatios[si] or -1) - ratio) > 0.008 then
+				lastSparkRatios[si] = ratio
+				FUI.SafeTween(bar, FUI.TI.SliderSet, { Size = UDim2.new(1 / SPARK_COUNT, -2, ratio, 0) })
+			end
+			local barCol = (v >= 50 and COL_TELEM_GOOD)
+				or (v >= 30 and COL_TELEM_WARN)
+				or COL_TELEM_BAD
+			if lastSparkCols[si] ~= barCol then
+				lastSparkCols[si] = barCol
+				bar.BackgroundColor3 = barCol
+			end
 			bar.BackgroundTransparency = 0.48 - 0.42 * si / SPARK_COUNT
-			bar.BackgroundColor3 = (v >= 50 and Color3.fromRGB(52, 228, 134))
-				or (v >= 30 and Color3.fromRGB(255, 198, 66))
-				or Color3.fromRGB(245, 82, 92)
 		end
 
 		local okMem, memMb = pcall(function() return StatsService:GetTotalMemoryUsageMb() end)
@@ -8018,7 +8420,7 @@ CoordsInput.Parent = CoordsTopCard RegisterThemeObject(CoordsInput, "BackgroundC
 RegisterThemeObject(CoordsInput, "TextColor3", "TextPrimary") AddCorner(CoordsInput, 6)
 local DirectTpBtn = MakeButton(CoordsTopCard, UDim2.fromOffset(105, 32), UDim2.new(1, -115, 0, 48), E.Bolt .. " Teleport", "Accent", 12)
 local CHAR_FOLDER_NAMES = { "Characters", "Players", "Fighters", "Entities", "Alive" }
-local fallbackCharCache, fallbackCharTime = {}, {}
+local fallbackCharCache, fallbackCharTime = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 GetCharacterFromPlayer = function(plr)
 	if not plr then return nil end
 	if typeof and typeof(plr) == "Instance" and plr:IsA("Model") then return plr.Parent and plr or nil end
@@ -8548,15 +8950,19 @@ RebuildWaypointsUI = function()
 				end)
 				badgeOffset = 42
 			end
+			local wpLeftArea = Instance.new("Frame", Row)
+			wpLeftArea.Size = UDim2.new(1, -(badgeOffset + 214), 1, 0)
+			wpLeftArea.Position = UDim2.fromOffset(badgeOffset, 0)
+			wpLeftArea.BackgroundTransparency = 1
 			local NameBox = Instance.new("TextBox")
-			NameBox.Size = UDim2.fromOffset((badgeOffset > 10) and 136 or 165, 28) NameBox.Position = UDim2.new(0, badgeOffset, 0.5, -14)
+			NameBox.Size = UDim2.new(0.54, -4, 0, 28) NameBox.Position = UDim2.new(0, 0, 0.5, -14)
 			NameBox.Text = wp.Name or ("Waypoint " .. idx) NameBox.ClearTextOnFocus = false
-			NameBox.Font = Enum.Font.GothamSemibold NameBox.TextSize = 12 NameBox.Parent = Row
+			NameBox.Font = Enum.Font.GothamSemibold NameBox.TextSize = 12 NameBox.Parent = wpLeftArea
 			RegisterThemeObject(NameBox, "BackgroundColor3", "PanelBg")
 			RegisterThemeObject(NameBox, "TextColor3", "TextPrimary") AddCorner(NameBox, 6)
 			NameBox.FocusLost:Connect(function() wp.Name = NameBox.Text SaveConfig(false) if Config.WaypointBeaconsEnabled then RebuildWaypointBeacons() end end)
 			local pidTag = (wpScope == "AllGames" and wpPid > 0) and (" [#" .. tostring(wpPid) .. "]") or ""
-			local CoordsLbl = MakeLabel(Row, UDim2.new(0, 140, 1, 0), UDim2.fromOffset(182, 0), string.format("%.0f, %.0f, %.0f%s", wp.X or 0, wp.Y or 0, wp.Z or 0, pidTag), Enum.Font.Gotham, 11, "TextSecondary", Enum.TextXAlignment.Left)
+			local CoordsLbl = MakeLabel(wpLeftArea, UDim2.new(0.46, -4, 1, 0), UDim2.new(0.54, 4, 0, 0), string.format("%.0f, %.0f, %.0f%s", wp.X or 0, wp.Y or 0, wp.Z or 0, pidTag), Enum.Font.Gotham, 11, "TextSecondary", Enum.TextXAlignment.Left)
 			CoordsLbl.TextTruncate = Enum.TextTruncate.AtEnd
 			local KeyBtn = MakeButton(Row, UDim2.fromOffset(78, 28), UDim2.new(1, -206, 0.5, -14), "[" .. (wp.Keybind or "None") .. "]", "PanelBg", 11)
 			KeyBtn.MouseButton1Click:Connect(function() KeyBtn.Text = "[Key/Del]"
@@ -8681,7 +9087,7 @@ AddWaypointBtn.MouseButton1Click:Connect(function() local root = GetRootPart() i
 			Name = "Waypoint " .. (#savedConfig.Waypoints + 1), X = math.floor(pos.X + 0.5),
 			Y = math.floor(pos.Y + 0.5), Z = math.floor(pos.Z + 0.5), Keybind = "None", PlaceId = game.PlaceId }) SaveConfig(false)
 		RebuildWaypointsUI() end end) RebuildWaypointsUI() end if FUI.SetLoadProgress then FUI.SetLoadProgress(28, "Loading Waypoints & Teleport...") end SetupTab2()
-local SpectatingTarget, SetSpectateTarget, RefreshSpectateVisualsInDetector, IsFriend, RefreshRadarCards, GetPlayerDetectionState
+local RefreshSpectateVisualsInDetector, IsFriend, RefreshRadarCards, GetPlayerDetectionState
 local StickTarget, StickMode, SetStickTarget, IsStickingToPlayer
 local isFreecamActive, stopFreecam, ApplyCameraMode
 local function SetupTab3()
@@ -9082,7 +9488,7 @@ RadarContainer.Size = UDim2.fromScale(1, 0) RadarContainer.AutomaticSize = Enum.
 RadarContainer.BackgroundTransparency = 1 RadarContainer.Parent = Tab3_Radar
 local RadarLayout = Instance.new("UIListLayout") RadarLayout.Padding = UDim.new(0, 6)
 RadarLayout.SortOrder = Enum.SortOrder.LayoutOrder RadarLayout.Parent = RadarContainer
-local FriendCache = {}
+FUI.FriendCache = {}
 SpectatingTarget = nil
 local specYaw, specPitch, specDist = 0, -math.rad(15), 14
 SetSpectateTarget = function(targetPlr)
@@ -9196,13 +9602,14 @@ IsFriend = function(targetPlayer)
 	if not targetPlayer or targetPlayer == player then return false end
 	local uid = targetPlayer.UserId
 	if not uid or uid <= 0 then return false end
-	if FriendCache[uid] ~= nil then return FriendCache[uid] end
-	FriendCache[uid] = false
+	local fCache = FUI.FriendCache
+	if fCache[uid] ~= nil then return fCache[uid] end
+	fCache[uid] = false
 	task.spawn(function()
 		local ok, res = pcall(function() return player:IsFriendsWith(uid) end)
-		if ok and res == true then FriendCache[uid] = true end
+		if ok and res == true then fCache[uid] = true end
 	end)
-	return FriendCache[uid]
+	return fCache[uid]
 end
 for _, p in ipairs(Players:GetPlayers()) do if p ~= player then IsFriend(p) end end
 
@@ -9959,16 +10366,18 @@ CreateSectionHeader(Tab5_Flight, "Freecam Controls", 15)
 local FreecamCard = CreateCard(Tab5_Flight, 94, 16)
 FUI.CreateFavoriteStarButton(FreecamCard, "Freecam Explorer [C] (Detach Camera & Fly)", UDim2.new(1, -30, 0, 13), UDim2.fromOffset(24, 24))
 local freecamToggleBtn = Instance.new("TextButton", FreecamCard)
-freecamToggleBtn.Size = UDim2.new(0.5, -14, 0, 34)
+freecamToggleBtn.Size = UDim2.new(0.5, -24, 0, 34)
 freecamToggleBtn.Position = UDim2.fromOffset(10, 10)
 freecamToggleBtn.Font = Enum.Font.GothamBold freecamToggleBtn.TextSize = 12
 freecamToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+freecamToggleBtn.TextTruncate = Enum.TextTruncate.AtEnd
 AddCorner(freecamToggleBtn, 6) FUI.AttachSpringAndRipple(freecamToggleBtn)
 local freecamStatusLbl = Instance.new("TextLabel", FreecamCard)
-freecamStatusLbl.Size = UDim2.new(0.5, -14, 0, 34)
-freecamStatusLbl.Position = UDim2.new(0.5, 4, 0, 10)
+freecamStatusLbl.Size = UDim2.new(0.5, -24, 0, 34)
+freecamStatusLbl.Position = UDim2.new(0.5, -8, 0, 10)
 freecamStatusLbl.BackgroundTransparency = 0.15
 freecamStatusLbl.Font = Enum.Font.GothamSemibold freecamStatusLbl.TextSize = 12
+freecamStatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
 freecamStatusLbl.Text = "Freecam: INACTIVE"
 RegisterThemeObject(freecamStatusLbl, "BackgroundColor3", "PanelBg")
 RegisterThemeObject(freecamStatusLbl, "TextColor3", "TextPrimary")
@@ -10228,7 +10637,7 @@ local startButton = MakeButton(FlingHubCard, UDim2.new(0.48, -12, 0, 40), UDim2.
 local stopButton = MakeButton(FlingHubCard, UDim2.new(0.48, -12, 0, 40), UDim2.new(0.52, 0, 0, 258), E.Stop .. " STOP FLING", "AccentDark", 13)
 local selectAllButton = MakeButton(FlingHubCard, UDim2.new(0.48, -12, 0, 36), UDim2.fromOffset(12, 306), "SELECT ALL", "PanelBg", 12)
 local deselectAllButton = MakeButton(FlingHubCard, UDim2.new(0.48, -12, 0, 36), UDim2.new(0.52, 0, 0, 306), "DESELECT ALL", "PanelBg", 12)
-local PlayerCheckboxes = {} genv.OldPos = nil genv.FPDH = workspace.FallenPartsDestroyHeight
+local PlayerCheckboxes = {} genv.OldPos = nil do local fpdhVal = workspace.FallenPartsDestroyHeight genv.FPDH = (fpdhVal == fpdhVal) and fpdhVal or -500 end
 local UpdateStatus local function RunNetworkPauseBypass() if CoreGui then pcall(function()
 		CoreGui.RobloxGui["CoreScripts/NetworkPause"]:Destroy() end) end end local function CountSelectedTargets()
 	local count = 0 for _ in pairs(SelectedTargets) do count = count + 1 end return count end
@@ -10347,9 +10756,11 @@ RefreshFlingPlayerList = function()
 	UpdateStatus()
 end
 local function ToggleAllPlayers(select) for _, target in ipairs(Players:GetPlayers()) do
-		if target ~= player then local boxData = PlayerCheckboxes[target.Name] if boxData then if select then
-					SelectedTargets[target.Name] = target boxData.Check.Visible = true else
-					SelectedTargets[target.Name] = nil boxData.Check.Visible = false end end end end UpdateStatus() end
+		if target ~= player then
+			if select then SelectedTargets[target.Name] = target else SelectedTargets[target.Name] = nil end
+			local boxData = PlayerCheckboxes[target.Name]
+			if boxData and boxData.Check then boxData.Check.Visible = (select == true) end
+		end end UpdateStatus() end
 local function Message(title, text, timeLen) pcall(function() StarterGui:SetCore("SendNotification", {
 			Title = title, Text = text, Duration = timeLen or 3 }) end) end local function SkidFling(TargetPlayer)
 	local Character = player.Character
@@ -10380,12 +10791,24 @@ local function Message(title, text, timeLen) pcall(function() StarterGui:SetCore
 					if not FlingActive or isClosingPermanently or not BasePart.Parent or not RootPart.Parent then break end
 					FPos(BasePart, CFrame.new(0, -1.5, 0) + THumanoid.MoveDirection * bVelMag / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
 					task.wait() else break end until Time + TimeToWait < os.clock() or not FlingActive or isClosingPermanently end
-		workspace.FallenPartsDestroyHeight = 0 / 0 local BV = Instance.new("BodyVelocity") BV.Parent = RootPart
-		BV.Velocity = V3_ZERO BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-		Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false) if TRootPart then SFBasePart(TRootPart)
-		elseif THead then SFBasePart(THead) elseif Handle then SFBasePart(Handle) end _TR_SVC.SafeDestroy(BV)
-		pcall(Humanoid.SetStateEnabled, Humanoid, Enum.HumanoidStateType.Seated, true)
-		if workspace.CurrentCamera and Humanoid and Humanoid.Parent then workspace.CurrentCamera.CameraSubject = Humanoid end if genv.OldPos then
+		local BV = nil
+		local curFpdh = workspace.FallenPartsDestroyHeight
+		if curFpdh == curFpdh then genv.FPDH = curFpdh end
+		local okFling, errFling = pcall(function()
+			workspace.FallenPartsDestroyHeight = 0 / 0
+			BV = Instance.new("BodyVelocity")
+			BV.Parent = RootPart
+			BV.Velocity = V3_ZERO BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+			Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+			if TRootPart then SFBasePart(TRootPart)
+			elseif THead then SFBasePart(THead)
+			elseif Handle then SFBasePart(Handle) end
+		end)
+		if not okFling and errFling then warn("[TR SkidFling]", errFling) end
+		_TR_SVC.SafeDestroy(BV)
+		if Humanoid and Humanoid.Parent then pcall(Humanoid.SetStateEnabled, Humanoid, Enum.HumanoidStateType.Seated, true) end
+		if workspace.CurrentCamera and Humanoid and Humanoid.Parent then workspace.CurrentCamera.CameraSubject = Humanoid end
+		if genv.OldPos then
 			local retStart = os.clock()
 			repeat
 				if not RootPart or not RootPart.Parent or not Character or not Character.Parent or isClosingPermanently then break end
@@ -10396,7 +10819,7 @@ local function Message(title, text, timeLen) pcall(function() StarterGui:SetCore
 						part.AssemblyLinearVelocity, part.AssemblyAngularVelocity = V3_ZERO, V3_ZERO end end task.wait()
 			until (RootPart.Position - genv.OldPos.Position).Magnitude < 25 or (os.clock() - retStart) >= 2.0
 		end
-		if genv.FPDH ~= nil then workspace.FallenPartsDestroyHeight = genv.FPDH end end end local function StartFling()
+		workspace.FallenPartsDestroyHeight = (genv.FPDH ~= nil and genv.FPDH == genv.FPDH) and genv.FPDH or -500 end end local function StartFling()
 	if FlingActive then return end if CountSelectedTargets() == 0 then
 		statusLabel.Text = "No targets selected!" task.delay(1, UpdateStatus) return end
 	RunNetworkPauseBypass() FlingActive = true UpdateStatus() NotifyFeatureToggle("Target Fling", true)
@@ -10522,6 +10945,7 @@ local function SetupTab7()
 		if not isAutoShootingActive then
 			isAutoShootingActive = true
 			if mouse1press then
+				if mouse1release then pcall(mouse1release) end
 				pcall(mouse1press)
 			elseif mouse1click then
 				pcall(mouse1click)
@@ -10534,6 +10958,7 @@ local function SetupTab7()
 			local tool = char:FindFirstChildOfClass("Tool")
 			if tool then pcall(function() tool:Activate() end) end
 			if mouse1press then
+				if mouse1release then pcall(mouse1release) end
 				pcall(mouse1press)
 			elseif mouse1click then
 				pcall(mouse1click)
@@ -12402,8 +12827,9 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 			Priority = 4,
 			GetState = function() return autoShootEnabled == true end,
 			Toggle = function()
+				local wasThisMode = (autoShootMasterEnabled and autoShootMode == "Normal")
 				autoShootMode = "Normal"
-				autoShootMasterEnabled = not (autoShootMasterEnabled and autoShootMode == "Normal")
+				autoShootMasterEnabled = not wasThisMode
 				SyncAutoShootModeFlags()
 				RefreshAimbotVisuals()
 				SaveConfig(false)
@@ -12864,10 +13290,12 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 	CreateSectionHeader(FUI.Tab_VisualsWorld, "Camera Controls", 4)
 	FUI.FovSliderHandle = CreateSlider(FUI.Tab_VisualsWorld, "Field of View (FOV)", 30, 120, Config.FOV, 5, function(val)
 		Config.FOV = val pcall(function() workspace.CurrentCamera.FieldOfView = val end) SaveConfig(false) end)
-	local CamModeCard = CreateCard(FUI.Tab_VisualsWorld, 50, 6) local CamModeList = Instance.new("UIListLayout")
+	local CamModeCard = CreateCard(FUI.Tab_VisualsWorld, 50, 6)
+	local camPad = Instance.new("UIPadding", CamModeCard) camPad.PaddingLeft = UDim.new(0, 8) camPad.PaddingRight = UDim.new(0, 8)
+	local CamModeList = Instance.new("UIListLayout")
 	CamModeList.FillDirection = Enum.FillDirection.Horizontal
 	CamModeList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	CamModeList.VerticalAlignment = Enum.VerticalAlignment.Center CamModeList.Padding = UDim.new(0, 8)
+	CamModeList.VerticalAlignment = Enum.VerticalAlignment.Center CamModeList.Padding = UDim.new(0, 6)
 	CamModeList.Parent = CamModeCard ApplyCameraMode = function(mode) Config.CameraOverrideMode = mode
 		pcall(function() if mode == "Force 1st Person" then player.CameraMode = Enum.CameraMode.LockFirstPerson
 			elseif mode == "Force 3rd Person" then player.CameraMode = Enum.CameraMode.Classic
@@ -12875,7 +13303,8 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 				player.CameraMode = Enum.CameraMode.Classic player.CameraMinZoomDistance = 0.5
 				player.CameraMaxZoomDistance = 400 end end) SaveConfig(false) end
 	for _, modeName in ipairs({ "Free / Unlocked", "Force 1st Person", "Force 3rd Person" }) do
-		local MBtn = MakeButton(CamModeCard, UDim2.fromOffset(165, 32), nil, modeName, "AccentDark", 11)
+		local MBtn = MakeButton(CamModeCard, UDim2.new(1/3, -6, 0, 32), nil, modeName, "AccentDark", 11)
+		MBtn.TextTruncate = Enum.TextTruncate.AtEnd
 		MBtn.MouseButton1Click:Connect(function() ApplyCameraMode(modeName) end) end
 
 	do
@@ -13088,13 +13517,16 @@ FUI.CreateFavoriteStarButton(AutoShootCard, "Auto-Shoot Mode 1: Aimbot Lock Auto
 		Config.NoFogEnabled = state
 		if state then ApplyNoFog() else RestoreFog() end
 		SaveConfig(false) end)
-	local TimeCard = CreateCard(FUI.Tab_VisualsWorld, 50, 13) local TimeList = Instance.new("UIListLayout")
+	local TimeCard = CreateCard(FUI.Tab_VisualsWorld, 50, 13)
+	local timePad = Instance.new("UIPadding", TimeCard) timePad.PaddingLeft = UDim.new(0, 8) timePad.PaddingRight = UDim.new(0, 8)
+	local TimeList = Instance.new("UIListLayout")
 	TimeList.FillDirection = Enum.FillDirection.Horizontal
 	TimeList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	TimeList.VerticalAlignment = Enum.VerticalAlignment.Center TimeList.Padding = UDim.new(0, 10)
+	TimeList.VerticalAlignment = Enum.VerticalAlignment.Center TimeList.Padding = UDim.new(0, 6)
 	TimeList.Parent = TimeCard for _, preset in ipairs({ { Label = E.Sun .. " Day", Value = 14 },
 		{ Label = E.Moon .. " Night", Value = 0 }, { Label = E.Unlock .. " Unlock Time", Value = nil } }) do
-		local PBtn = MakeButton(TimeCard, UDim2.fromOffset(160, 32), nil, preset.Label, "AccentDark", 12)
+		local PBtn = MakeButton(TimeCard, UDim2.new(1/3, -6, 0, 32), nil, preset.Label, "AccentDark", 12)
+		PBtn.TextTruncate = Enum.TextTruncate.AtEnd
 		PBtn.MouseButton1Click:Connect(function() Config.LockedTime = preset.Value if preset.Value ~= nil then
 				pcall(function() Lighting.ClockTime = preset.Value end) else
 				pcall(function() Lighting.ClockTime = DefaultLighting.ClockTime end) end SaveConfig(false) end) end
@@ -13436,17 +13868,22 @@ local function SetupTab8()
 	end)
 
 	local ExecActionCard = CreateCard(Tab8_Executor, 48, 4)
+	local execActPad = Instance.new("UIPadding", ExecActionCard) execActPad.PaddingLeft = UDim.new(0, 8) execActPad.PaddingRight = UDim.new(0, 8)
 	local ExecActionLayout = Instance.new("UIListLayout")
 	ExecActionLayout.FillDirection = Enum.FillDirection.Horizontal
 	ExecActionLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	ExecActionLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	ExecActionLayout.Padding = UDim.new(0, 10)
+	ExecActionLayout.Padding = UDim.new(0, 6)
 	ExecActionLayout.Parent = ExecActionCard
-	local ExecuteBtn = MakeButton(ExecActionCard, UDim2.fromOffset(130, 32), nil, E.Play .. " Execute", "Accent", 12)
-	local ClearBtn = MakeButton(ExecActionCard, UDim2.fromOffset(118, 32), nil, E.Broom .. " Clear", "AccentDark", 12)
-	local CopyCodeBtn = MakeButton(ExecActionCard, UDim2.fromOffset(118, 32), nil, E.Clip .. " Copy", "PanelBg", 12)
+	local ExecuteBtn = MakeButton(ExecActionCard, UDim2.new(0.25, -5, 0, 32), nil, E.Play .. " Execute", "Accent", 12)
+	ExecuteBtn.TextTruncate = Enum.TextTruncate.AtEnd
+	local ClearBtn = MakeButton(ExecActionCard, UDim2.new(0.25, -5, 0, 32), nil, E.Broom .. " Clear", "AccentDark", 12)
+	ClearBtn.TextTruncate = Enum.TextTruncate.AtEnd
+	local CopyCodeBtn = MakeButton(ExecActionCard, UDim2.new(0.25, -5, 0, 32), nil, E.Clip .. " Copy", "PanelBg", 12)
+	CopyCodeBtn.TextTruncate = Enum.TextTruncate.AtEnd
 	local TerminateBtn = Instance.new("TextButton")
-	TerminateBtn.Size = UDim2.fromOffset(130, 32)
+	TerminateBtn.Size = UDim2.new(0.25, -5, 0, 32)
+	TerminateBtn.TextTruncate = Enum.TextTruncate.AtEnd
 	TerminateBtn.BackgroundColor3 = Color3.fromRGB(165, 38, 55)
 	TerminateBtn.BorderSizePixel = 0
 	TerminateBtn.Font = Enum.Font.GothamBold
@@ -13487,35 +13924,43 @@ local function SetupTab8()
 	ConsolePad.PaddingTop = UDim.new(0, 4) ConsolePad.PaddingBottom = UDim.new(0, 4)
 	ConsolePad.PaddingLeft = UDim.new(0, 6) ConsolePad.PaddingRight = UDim.new(0, 6)
 
+	local consoleLabelPool = {}
 	local function SyncConsoleUI()
 		ConsoleRenderQueued = false
 		if isClosingPermanently or not ConsoleScroll or not ConsoleScroll.Parent then return end
 		if not ConsoleOpen or not isMenuVisible or ActiveTabName ~= "Executor" then return end
 		if not ConsoleDirty then return end
 		ConsoleDirty = false
-		for _, ch in ipairs(ConsoleScroll:GetChildren()) do
-			if ch:IsA("TextLabel") then ch:Destroy() end
-		end
 		local thPrimary = GetTheme().TextPrimary
-		for i = 1, #ConsoleLines do
+		local count = #ConsoleLines
+		for i = 1, count do
 			local lvl = ConsoleMeta[i]
 			local col = (lvl == "ERR" and Color3.fromRGB(255, 95, 95))
 				or (lvl == "WARN" and Color3.fromRGB(255, 200, 75))
 				or (lvl == "RUN" and Color3.fromRGB(70, 225, 145))
 				or thPrimary
-			local lbl = Instance.new("TextLabel")
-			lbl.LayoutOrder = i
-			lbl.Size = UDim2.new(1, -8, 0, 16)
-			lbl.BackgroundTransparency = 1
-			lbl.Font = Enum.Font.Code
-			lbl.TextSize = 11
-			lbl.TextTruncate = Enum.TextTruncate.AtEnd
-			lbl.TextXAlignment = Enum.TextXAlignment.Left
+			local lbl = consoleLabelPool[i]
+			if not lbl or not lbl.Parent then
+				lbl = Instance.new("TextLabel")
+				lbl.LayoutOrder = i
+				lbl.Size = UDim2.new(1, -8, 0, 16)
+				lbl.BackgroundTransparency = 1
+				lbl.Font = Enum.Font.Code
+				lbl.TextSize = 11
+				lbl.TextTruncate = Enum.TextTruncate.AtEnd
+				lbl.TextXAlignment = Enum.TextXAlignment.Left
+				lbl.Parent = ConsoleScroll
+				consoleLabelPool[i] = lbl
+			end
 			lbl.TextColor3 = col
 			lbl.Text = ConsoleLines[i]
-			lbl.Parent = ConsoleScroll
+			lbl.Visible = true
 		end
-		local totalH = (#ConsoleLines * 18) + 10
+		for j = count + 1, #consoleLabelPool do
+			local extra = consoleLabelPool[j]
+			if extra then extra.Visible = false end
+		end
+		local totalH = (count * 18) + 10
 		ConsoleScroll.CanvasSize = UDim2.fromOffset(0, totalH)
 		ConsoleScroll.CanvasPosition = Vector2.new(0, math.max(0, totalH - ConsoleScroll.AbsoluteSize.Y))
 	end
@@ -13967,8 +14412,15 @@ local function SetupTab12()
 			end
 		end
 		if not playedTrack then
-			local animator = hm:FindFirstChildOfClass("Animator") or hm:WaitForChild("Animator", 2) or hm
+			local animator = hm:FindFirstChildOfClass("Animator")
+			if not animator then
+				animator = hm:WaitForChild("Animator", 2) or hm
+				if isClosingPermanently or myToken ~= activeActionToken or not hm.Parent or hm.Health <= 0 then
+					return false
+				end
+			end
 			local animId, resolved = resolveEmoteAnimAssetId(numId)
+			if isClosingPermanently or myToken ~= activeActionToken or not hm.Parent or hm.Health <= 0 then return false end
 			if not resolved then
 				local okProbe, trProbe = pcall(function() return hm:PlayEmoteAndGetAnimTrackById(numId) end)
 				if okProbe and trProbe and typeof(trProbe) == "Instance" and trProbe:IsA("AnimationTrack") then
@@ -13981,7 +14433,7 @@ local function SetupTab12()
 					pcall(function() trProbe:Stop(0) end)
 				end
 			end
-			if myToken ~= activeActionToken then return false end
+			if isClosingPermanently or myToken ~= activeActionToken or not hm.Parent or hm.Health <= 0 then return false end
 			if animId then
 				local anim = Instance.new("Animation")
 				anim.Name = "TR_ActiveEmote"
@@ -14758,8 +15210,8 @@ local function SetupTab12()
 		favBtn.BorderSizePixel = 0
 		favBtn.Font = Enum.Font.GothamBold
 		favBtn.TextSize = 15
-		favBtn.Text = isFav and STAR_FILLED or STAR_EMPTY
-		favBtn.TextColor3 = isFav and STAR_GOLD or th.TextSecondary
+		favBtn.Text = isFav and FUI._Sym.StarFilled or FUI._Sym.StarEmpty
+		favBtn.TextColor3 = isFav and FUI._Sym.StarGold or th.TextSecondary
 		favBtn.ZIndex = 5
 		favBtn.MouseButton1Click:Connect(function()
 			if isAnim then toggleFavAnim(item) else toggleFavEmote(item) end
@@ -14783,7 +15235,7 @@ local function SetupTab12()
 		local bar = Instance.new("Frame", hdr)
 		bar.Size = UDim2.new(0, 3, 1, -10)
 		bar.Position = UDim2.fromOffset(6, 5)
-		bar.BackgroundColor3 = STAR_GOLD
+		bar.BackgroundColor3 = FUI._Sym.StarGold
 		bar.BorderSizePixel = 0
 		AddCorner(bar, 2)
 		local lbl = Instance.new("TextLabel", hdr)
@@ -15493,6 +15945,7 @@ function Notifications.new(parent)
 			local notification = Instance.new("Frame")
 			notification.Size = UDim2.fromScale(1, 0)
 			notification.BackgroundTransparency = 1
+			notification.ClipsDescendants = true
 			notification.LayoutOrder = 100
 			notification.Parent = container
 			local bg = Instance.new("TextButton")
@@ -15558,7 +16011,7 @@ function Notifications.new(parent)
 			task.delay(4, function()
 				pcall(function()
 					tweenDetectorObj(notification, { Size = UDim2.fromScale(1, 0) }):Play()
-					task.delay(0.3, function() if notification then notification:Destroy() end end)
+					task.delay(0.3, function() if notification and notification.Parent then notification:Destroy() end end)
 				end)
 			end)
 		end
@@ -16053,7 +16506,7 @@ local function createPlayerDetectorCard(plr, skipReorder)
 	AddCorner(avatar, 19)
 	avatar.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(plr.UserId) .. "&w=48&h=48" 
 	local userLbl = Instance.new("TextLabel")
-	userLbl.Size = UDim2.new(1, -265, 0, 18)
+	userLbl.Size = UDim2.new(1, -282, 0, 18)
 	userLbl.Position = UDim2.fromOffset(62, 8)
 	userLbl.BackgroundTransparency = 1
 	userLbl.Text = plr.DisplayName
@@ -16065,7 +16518,7 @@ local function createPlayerDetectorCard(plr, skipReorder)
 	userLbl.ZIndex = 3
 	userLbl.Parent = card
 	local dispLbl = Instance.new("TextLabel")
-	dispLbl.Size = UDim2.new(1, -265, 0, 14)
+	dispLbl.Size = UDim2.new(1, -282, 0, 14)
 	dispLbl.Position = UDim2.fromOffset(62, 26)
 	dispLbl.BackgroundTransparency = 1
 	dispLbl.Text = "@" .. plr.Name
@@ -17726,6 +18179,26 @@ vars.renameAvatarFile = function(data, newName)
 		vars.ensureAvatarFolder()
 		local oldPath = data.FilePath or (data.FileName and (vars.AVATARS_FOLDER .. "/" .. tostring(data.FileName)))
 		local newPath = vars.AVATARS_FOLDER .. "/" .. fileName
+		if not oldPath or oldPath:lower() ~= newPath:lower() then
+			local conflict = false
+			for _, other in ipairs(vars.ui.savedAvatars or {}) do
+				if other ~= data then
+					local ofn = other.FileName or (other.FilePath and tostring(other.FilePath):match("([^/\\]+)$"))
+					if ofn and ofn:lower() == fileName:lower() then
+						conflict = true
+						break
+					end
+				end
+			end
+			if not conflict and type(isfile) == "function" then
+				local okEx, ex = pcall(isfile, newPath)
+				if okEx and ex then conflict = true end
+			end
+			if conflict then
+				newPath = vars.getNextAvatarFilePath(displayName)
+				fileName = tostring(newPath):match("([^/\\]+)$") or fileName
+			end
+		end
 		data.FilePath = newPath
 		data.FileName = fileName
 		data.Source = "ava"
@@ -17945,6 +18418,7 @@ vars.saveAndWearUsernameAvatar = function(rawUsername)
 	vars.updateRowVisuals(nil)
 
 	local data, buildErr = vars.buildSavedAvatarDataFromUsername(username)
+	if not vars.scriptAlive or isClosingPermanently then return false, "Closed." end
 	if not data then return false, buildErr end
 
 	local existingMatch = vars.findExactSavedAvatarMatch(data)
@@ -17956,6 +18430,7 @@ vars.saveAndWearUsernameAvatar = function(rawUsername)
 
 		if vars.IS_CATALOG_AVATAR_CREATOR then
 			local wearOk, wearErr = vars.wearAvatarThroughCatalog(data)
+			if not vars.scriptAlive or isClosingPermanently then return false, "Closed." end
 			if not wearOk then
 				vars.showDiagnostics("Existing avatar could not be equipped.", tostring(wearErr))
 				return false, wearErr
@@ -17974,6 +18449,7 @@ vars.saveAndWearUsernameAvatar = function(rawUsername)
 	end
 
 	local okWrite, pathOrErr = vars.writeAvatarFile(data)
+	if not vars.scriptAlive or isClosingPermanently then return false, "Closed." end
 	if not okWrite then return false, pathOrErr end
 	data.FilePath = pathOrErr
 	data.FileName = tostring(pathOrErr):match("([^/\\]+)$") or pathOrErr
@@ -17989,6 +18465,7 @@ vars.saveAndWearUsernameAvatar = function(rawUsername)
 
 	if vars.IS_CATALOG_AVATAR_CREATOR then
 		local catalogOk, catalogName, catalogErr = vars.saveAvatarToCatalogOutfit(data)
+		if not vars.scriptAlive or isClosingPermanently then return false, "Closed." end
 		if not catalogOk then
 			vars.showDiagnostics("CAC avatar save/wear failed.", tostring(catalogErr))
 			return false, catalogErr
@@ -18586,11 +19063,10 @@ vars.bindAnimationSync = function(playerCharacter, cloneModel, savedProps, rigTy
 				local objects = game:GetObjects("rbxassetid://" .. key)
 				if type(objects) == "table" then
 					for _, root in ipairs(objects) do
-						animationId = extractAnimationIdFromLoadedEmoteAsset(root)
-						if animationId then
-							_TR_SVC.SafeDestroy(root)
-							break
+						if not animationId then
+							animationId = extractAnimationIdFromLoadedEmoteAsset(root)
 						end
+						_TR_SVC.SafeDestroy(root)
 					end
 				end
 			end
@@ -19008,12 +19484,21 @@ vars.bindAnimationSync = function(playerCharacter, cloneModel, savedProps, rigTy
 	end
 
 	local loadedTracks = {}
+	local loadedAnimObjs = {}
 	local activeKey = nil
+	local function clearCloneAnimObjs()
+		for _, ao in ipairs(loadedAnimObjs) do _TR_SVC.SafeDestroy(ao) end
+		table.clear(loadedAnimObjs)
+	end
+	if cloneModel and cloneModel.Destroying then
+		table.insert(Connections, cloneModel.Destroying:Connect(clearCloneAnimObjs))
+	end
 	local function reloadCloneTracks(overrideIds)
 		for _, tr in pairs(loadedTracks) do
 			pcall(function() tr:Stop(0.08) end)
 		end
 		table.clear(loadedTracks)
+		clearCloneAnimObjs()
 		activeKey = nil
 		local mergedIds = {}
 		for k, v in pairs(animIds) do mergedIds[k] = v end
@@ -19024,17 +19509,31 @@ vars.bindAnimationSync = function(playerCharacter, cloneModel, savedProps, rigTy
 		end
 		for key, animId in pairs(mergedIds) do
 			if animId and animId ~= "" then
+				local usedObj = nil
 				local animObj = Instance.new("Animation")
 				animObj.AnimationId = animId
 				local ok, track = pcall(function() return cloneAnimator:LoadAnimation(animObj) end)
-
-				if (not ok or not track) and isR6 and defaults[key] then
-					local fallbackObj = Instance.new("Animation")
-					fallbackObj.AnimationId = defaults[key]
-					ok, track = pcall(function() return cloneAnimator:LoadAnimation(fallbackObj) end)
+				if ok and track then
+					usedObj = animObj
+				else
+					_TR_SVC.SafeDestroy(animObj)
+					if isR6 and defaults[key] then
+						local fallbackObj = Instance.new("Animation")
+						fallbackObj.AnimationId = defaults[key]
+						ok, track = pcall(function() return cloneAnimator:LoadAnimation(fallbackObj) end)
+						if ok and track then
+							usedObj = fallbackObj
+						else
+							_TR_SVC.SafeDestroy(fallbackObj)
+						end
+					end
 				end
 
 				if ok and track then
+					if usedObj then
+						if cloneModel and cloneModel.Parent then usedObj.Parent = cloneModel end
+						table.insert(loadedAnimObjs, usedObj)
+					end
 					if key == "Idle" then track.Priority = Enum.AnimationPriority.Idle
 					elseif key == "Walk" or key == "Run" or key == "Climb" or key == "Swim" or key == "SwimIdle" then track.Priority = Enum.AnimationPriority.Movement
 					elseif key == "Jump" or key == "Fall" or key == "Sit" then track.Priority = Enum.AnimationPriority.Action
@@ -19705,11 +20204,9 @@ vars.createHoverPreviewUI = function(slotObj)
 			slotObj.DraggingOrResizing = true
 			dragPopupStart = inp.Position
 			startPopupPos = popup.AbsolutePosition
-			inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then
-					draggingPopup = false
-					slotObj.DraggingOrResizing = false
-				end
+			_TR_SVC.ConnectInputEnd(inp, function()
+				draggingPopup = false
+				slotObj.DraggingOrResizing = false
 			end)
 		end
 	end)
@@ -19720,11 +20217,9 @@ vars.createHoverPreviewUI = function(slotObj)
 			slotObj.DraggingOrResizing = true
 			resizeStartPos = inp.Position
 			resizeStartSize = popup.AbsoluteSize
-			inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then
-					resizingPopup = false
-					slotObj.DraggingOrResizing = false
-				end
+			_TR_SVC.ConnectInputEnd(inp, function()
+				resizingPopup = false
+				slotObj.DraggingOrResizing = false
 			end)
 		end
 	end)
@@ -19734,11 +20229,9 @@ vars.createHoverPreviewUI = function(slotObj)
 			slotObj.IsRotating = true
 			slotObj.LastRotatePos = inp.Position
 			slotObj.LastInteract = os.clock()
-			inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then
-					slotObj.IsRotating = false
-					slotObj.LastInteract = os.clock()
-				end
+			_TR_SVC.ConnectInputEnd(inp, function()
+				slotObj.IsRotating = false
+				slotObj.LastInteract = os.clock()
 			end)
 		end
 	end)
@@ -19979,11 +20472,9 @@ vars.showHoverPreview = function(data, isPinned)
 			targetSlot.IsRotating = true
 			targetSlot.LastRotatePos = inp.Position
 			targetSlot.LastInteract = os.clock()
-			inp.Changed:Connect(function()
-				if inp.UserInputState == Enum.UserInputState.End then
-					targetSlot.IsRotating = false
-					targetSlot.LastInteract = os.clock()
-				end
+			_TR_SVC.ConnectInputEnd(inp, function()
+				targetSlot.IsRotating = false
+				targetSlot.LastInteract = os.clock()
 			end)
 		end
 	end)
@@ -22201,7 +22692,7 @@ table.insert(Connections, Players.PlayerAdded:Connect(function(newPlayer)
 table.insert(Connections, Players.PlayerRemoving:Connect(function(leftPlayer)
 	SelectedTargets[leftPlayer.Name] = nil excludedPlayers[leftPlayer] = nil
 	specificTargetPlayers[leftPlayer] = nil
-	if FriendCache and leftPlayer.UserId then FriendCache[leftPlayer.UserId] = nil end
+	if FUI.FriendCache and leftPlayer.UserId then FUI.FriendCache[leftPlayer.UserId] = nil end
 	GetSelectedTargetsCountAndFirst()
 	removePlayerAdornments(leftPlayer) if currentTarget == leftPlayer then currentTarget = nil end
 	RefreshFlingPlayerList()
@@ -22210,6 +22701,7 @@ table.insert(Connections, Players.PlayerRemoving:Connect(function(leftPlayer)
 	if FUI.OnKatanaSeqPlayerRemoving then pcall(FUI.OnKatanaSeqPlayerRemoving, leftPlayer) end
 	if excludeFrame and excludeFrame.Visible then rebuildExcludeList() else updateExcludeCount() end end))
 table.insert(Connections, LocalPlayer.CharacterAdded:Connect(function(c) currentTarget = nil
+	freezePosition = nil
 	if updateWallcheckFilter then pcall(updateWallcheckFilter, c) end
 	table.clear(characterCache) end)) if UserInputService.JumpRequest then
 table.insert(Connections, UserInputService.JumpRequest:Connect(function() if Config.InfiniteJump then
@@ -23143,6 +23635,7 @@ table.insert(Connections, RunService.Heartbeat:Connect(function(deltaTime)
 	if now - lastRadarRefresh >= 2.0 then lastRadarRefresh = now
 		if not FUI.IsWindowUnfocused then
 		if isMenuVisible and not ActiveKeybindCaptureCallback then
+			if FUI.RefreshActiveStatusUI then pcall(FUI.RefreshActiveStatusUI) end
 			if ActiveTabName == "Player Radar" then RefreshRadarCards()
 			elseif ActiveTabName == "Target Fling" then RefreshFlingPlayerList()
 			elseif ActiveTabName == "Combat" then
@@ -23228,6 +23721,10 @@ table.insert(Connections, UserInputService.InputBegan:Connect(function(input, gp
 			ActiveKeybindCaptureCallback = nil
 			if input.KeyCode == Enum.KeyCode.Delete or keyName == "Delete" or input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.Escape then
 				cb("None") else cb(keyName) end return end
+		if isMenuVisible and input.KeyCode == Enum.KeyCode.F and (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)) and FUI.QuickSearchInput then
+			FUI.QuickSearchInput:CaptureFocus()
+			return
+		end
 		local guiToggleKey = Config.GuiToggleKeybind or "X"
 		if guiToggleKey ~= "None" and keyName == guiToggleKey then
 			SetMenuVisible(not isMenuVisible) return end
@@ -23495,6 +23992,8 @@ end)
 FUI.IsInitializing = false
 pcall(FUI.RefreshSearchCardsVisuals)
 if FUI.RebuildFavoritesTab then pcall(FUI.RebuildFavoritesTab) end
+if FUI.ApplyUiDensity then pcall(FUI.ApplyUiDensity, Config.UiDensity or "Cozy") end
+if FUI.RefreshActiveStatusUI then task.defer(FUI.RefreshActiveStatusUI) end
 ApplyCameraMode(Config.CameraOverrideMode)
 if Config.ESPEnabled then
 	task.defer(function()
